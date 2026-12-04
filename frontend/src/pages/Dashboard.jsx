@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -36,6 +37,7 @@ import {
 import { Skeleton, CardSkeleton, KpiSkeleton } from '../components/Skeleton';
 
 export default function Dashboard({ onNavigate = () => {} }) {
+  const { user, can } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -62,12 +64,12 @@ export default function Dashboard({ onNavigate = () => {} }) {
         dailyUpdatesRes,
         invoicesRes,
       ] = await Promise.allSettled([
-        siteApi.getAll(),
-        expenseApi.getAll({ limit: 100 }),
-        paymentApi.getAll({ limit: 100 }),
-        godownApi.getStocks(),
-        dailyUpdateApi.getAll({ limit: 10 }),
-        invoiceApi.getAll({ limit: 50 }),
+        can('sites:view') ? siteApi.getAll() : [],
+        can('expenses:view') ? expenseApi.getAll({ limit: 100 }) : [],
+        can('payments:view') ? paymentApi.getAll({ limit: 100 }) : [],
+        can('godown:view') ? godownApi.getStocks() : [],
+        can('dailyUpdates:view') ? dailyUpdateApi.getAll({ limit: 10 }) : [],
+        can('invoices:view') ? invoiceApi.getAll({ limit: 50 }) : [],
       ]);
 
       if (sitesRes.status === 'fulfilled') {
@@ -168,7 +170,7 @@ export default function Dashboard({ onNavigate = () => {} }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              Good Morning, Admin <span>👋</span>
+              Good Morning, {user?.name || 'there'} <span>👋</span>
             </h1>
             <p className="text-xs md:text-sm text-slate-500 font-medium mt-1">
               Here's what's happening in your construction business today.
@@ -590,7 +592,7 @@ export default function Dashboard({ onNavigate = () => {} }) {
             <motion.button
               whileHover={{ scale: 1.03, y: -2 }}
               whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('Master Data')}
+              style={can('sites:create') ? undefined : { display: 'none' }} onClick={() => onNavigate('Master Data')}
               className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-white/90 hover:bg-slate-50 border border-slate-200/90 text-slate-800 text-xs font-bold transition-shadow cursor-pointer shadow-xs"
             >
               <span className="w-5 h-5 rounded-full bg-[#10b981] text-white flex items-center justify-center font-bold text-xs">
@@ -603,7 +605,7 @@ export default function Dashboard({ onNavigate = () => {} }) {
             <motion.button
               whileHover={{ scale: 1.03, y: -2 }}
               whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('Site Expenses')}
+              style={can('expenses:create') ? undefined : { display: 'none' }} onClick={() => onNavigate('Site Expenses')}
               className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-white/90 hover:bg-slate-50 border border-slate-200/90 text-slate-800 text-xs font-bold transition-shadow cursor-pointer shadow-xs"
             >
               <ShoppingCart size={15} className="text-[#0284c7]" />
@@ -614,7 +616,7 @@ export default function Dashboard({ onNavigate = () => {} }) {
             <motion.button
               whileHover={{ scale: 1.03, y: -2 }}
               whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('Labour')}
+              style={can('labour:create') ? undefined : { display: 'none' }} onClick={() => onNavigate('Labour')}
               className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-white/90 hover:bg-slate-50 border border-slate-200/90 text-slate-800 text-xs font-bold transition-shadow cursor-pointer shadow-xs"
             >
               <Users size={15} className="text-[#9333ea]" />
@@ -625,7 +627,7 @@ export default function Dashboard({ onNavigate = () => {} }) {
             <motion.button
               whileHover={{ scale: 1.03, y: -2 }}
               whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('Godown')}
+              style={can('godown:create') ? undefined : { display: 'none' }} onClick={() => onNavigate('Godown')}
               className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-white/90 hover:bg-slate-50 border border-slate-200/90 text-slate-800 text-xs font-bold transition-shadow cursor-pointer shadow-xs"
             >
               <div className="w-5 h-5 rounded-md bg-[#ffedd5] text-[#ea580c] flex items-center justify-center">

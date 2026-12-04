@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const DropdownConfig = require('../models/DropdownConfig');
 const DEFAULT_DROPDOWNS = require('../utils/defaultDropdowns');
 
@@ -177,3 +178,7 @@ exports.resetDropdown = async (req, res, next) => {
     next(error);
   }
 };
+
+for (const name of ['updateDropdown', 'createDropdown', 'deleteDropdown', 'resetDropdown']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

@@ -144,5 +144,7 @@ const expenseSchema = new mongoose.Schema(
 
 expenseSchema.index({ site: 1, submissionKey: 1 }, { unique: true, partialFilterExpression: { submissionKey: { $type: 'string' } } });
 
+require('../auth/recordPolicy')(expenseSchema, { entity: 'Expense', siteField: 'site' });
+
 module.exports = mongoose.model('Expense', expenseSchema);
 

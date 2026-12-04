@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -38,6 +40,7 @@ import { labourApi, siteApi } from '../services/api';
 import { useDropdowns } from '../context/DropdownContext';
 
 export default function Labour() {
+  const { can } = useAuth();
   const { getOptions } = useDropdowns();
   const workerTypesList = getOptions('labour.workerTypes', LABOUR_WORKER_TYPES);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -126,12 +129,7 @@ export default function Labour() {
       });
       await loadLabour();
     } catch (err) {
-      console.warn('API add labour fallback:', err.message);
-      const formatted = {
-        ...newWorker,
-        id: String(labourList.length + 1).padStart(2, '0'),
-      };
-      setLabourList([formatted, ...labourList]);
+      alert(err.message);
     }
   };
 
@@ -162,10 +160,7 @@ export default function Labour() {
       });
       await loadLabour();
     } catch (err) {
-      console.warn('API update labour fallback:', err.message);
-      setLabourList((prev) =>
-        prev.map((w) => (w.id === id || w._id === id ? { ...w, ...updatedWorker } : w))
-      );
+      alert(err.message);
     } finally {
       setEditingLabour(null);
     }
@@ -177,8 +172,7 @@ export default function Labour() {
       await labourApi.delete(id);
       await loadLabour();
     } catch (err) {
-      console.warn('API delete labour fallback:', err.message);
-      setLabourList(labourList.filter((item) => item.id !== id && item._id !== id));
+      alert(err.message);
     }
   };
 
@@ -239,7 +233,7 @@ export default function Labour() {
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/50 to-transparent md:from-white md:via-white/30 md:to-transparent" />
 
           {/* Add Labour Button */}
-          <button
+          <button style={can('labour:create') ? undefined : { display: 'none' }}
             onClick={() => setIsModalOpen(true)}
             className="relative z-10 flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs md:text-sm font-bold shadow-lg shadow-emerald-800/30 transition-all cursor-pointer"
           >
@@ -477,6 +471,7 @@ export default function Labour() {
                 <th className="py-3 px-4">OT / Contract Value</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 <th className="py-3 px-4 text-center">Actions</th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -576,14 +571,14 @@ export default function Labour() {
                       >
                         <Eye size={13} />
                       </button>
-                      <button
+                      <button style={can('labour:edit') ? undefined : { display: 'none' }}
                         title="Edit Worker"
                         onClick={() => setEditingLabour(worker)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/50 transition-colors cursor-pointer"
                       >
                         <Edit2 size={13} />
                       </button>
-                      <button
+                      <button style={can('labour:delete') ? undefined : { display: 'none' }}
                         title="Delete Worker"
                         onClick={() => handleDeleteLabour(worker.id)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
@@ -592,6 +587,7 @@ export default function Labour() {
                       </button>
                     </div>
                   </td>
+                  <td className="px-4 py-3"><PerformedBy record={worker} entity="Labour" /></td>
                 </tr>
                 );
               })}

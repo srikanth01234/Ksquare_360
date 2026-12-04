@@ -75,5 +75,7 @@ const paymentSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(paymentSchema, { entity: 'Payment', siteField: 'site' });
+
 module.exports = mongoose.model('Payment', paymentSchema);
 

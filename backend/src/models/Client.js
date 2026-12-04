@@ -81,5 +81,7 @@ clientSchema.virtual('initials').get(function () {
 clientSchema.set('toJSON', { virtuals: true });
 clientSchema.set('toObject', { virtuals: true });
 
+require('../auth/recordPolicy')(clientSchema, { entity: 'Client' });
+
 module.exports = mongoose.model('Client', clientSchema);
 

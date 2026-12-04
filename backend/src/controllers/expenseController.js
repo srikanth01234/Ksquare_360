@@ -271,7 +271,7 @@ exports.createExpense = transactionalWrite(async (req, res, next) => {
     let receiptUrl = '';
     if (req.file) {
       receiptUrl = `/uploads/receipts/${req.file.filename}`;
-    } else if (req.body.receiptUrl) {
+    } else if (typeof req.body.receiptUrl === 'string' && !req.body.receiptUrl.startsWith('/uploads/')) {
       receiptUrl = req.body.receiptUrl;
     }
 

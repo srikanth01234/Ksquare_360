@@ -213,7 +213,7 @@ exports.createPayment = transactionalWrite(async (req, res, next) => {
     let receiptUrl = '';
     if (req.file) {
       receiptUrl = `/uploads/receipts/${req.file.filename}`;
-    } else if (req.body.receiptUrl) {
+    } else if (typeof req.body.receiptUrl === 'string' && !req.body.receiptUrl.startsWith('/uploads/')) {
       receiptUrl = req.body.receiptUrl;
     }
 
@@ -366,7 +366,7 @@ exports.updatePayment = transactionalWrite(async (req, res, next) => {
     if (date) payment.date = new Date(date);
     if (notes !== undefined) payment.notes = notes;
     if (amount !== undefined) payment.amount = newAmount;
-    if (receiptUrl !== undefined) payment.receiptUrl = receiptUrl;
+    if (typeof receiptUrl === 'string' && !receiptUrl.startsWith('/uploads/')) payment.receiptUrl = receiptUrl;
 
     if (req.file) {
       payment.receiptUrl = `/uploads/receipts/${req.file.filename}`;

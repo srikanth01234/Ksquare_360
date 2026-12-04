@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const Employee = require('../models/Employee');
 
 // @desc    Get all employees
@@ -128,7 +129,9 @@ exports.createEmployee = async (req, res, next) => {
 // @access  Public
 exports.updateEmployee = async (req, res, next) => {
   try {
-    const employee = await Employee.findByIdAndUpdate(req.params.id, req.body, {
+    const employee = await Employee.findByIdAndUpdate(req.params.id, { $set: Object.fromEntries(
+      Object.entries(req.body).filter(([key]) => ['name', 'email', 'phone', 'role', 'designation', 'department', 'assignedSite', 'salary', 'joiningDate', 'status', 'address', 'contact', 'dateOfJoining', 'empId', 'employmentType'].includes(key))
+    ) }, {
       new: true,
       runValidators: true,
     });
@@ -174,3 +177,6 @@ exports.deleteEmployee = async (req, res, next) => {
   }
 };
 
+for (const name of ['createEmployee', 'updateEmployee', 'deleteEmployee']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

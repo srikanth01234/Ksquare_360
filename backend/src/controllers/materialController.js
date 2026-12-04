@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const MaterialMaster = require('../models/MaterialMaster');
 const GodownStock = require('../models/GodownStock');
 const StockMovement = require('../models/StockMovement');
@@ -246,3 +247,6 @@ exports.deleteMaterial = async (req, res, next) => {
   }
 };
 
+for (const name of ['createMaterial', 'updateMaterial', 'deleteMaterial']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

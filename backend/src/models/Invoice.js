@@ -127,5 +127,7 @@ const invoiceSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(invoiceSchema, { entity: 'Invoice', siteField: 'site' });
+
 module.exports = mongoose.model('Invoice', invoiceSchema);
 

@@ -69,5 +69,7 @@ const dailyUpdateSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(dailyUpdateSchema, { entity: 'DailyUpdate', siteField: 'site' });
+
 module.exports = mongoose.model('DailyUpdate', dailyUpdateSchema);
 

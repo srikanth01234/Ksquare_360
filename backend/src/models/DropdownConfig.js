@@ -37,4 +37,6 @@ const dropdownConfigSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(dropdownConfigSchema, { entity: 'DropdownConfig' });
+
 module.exports = mongoose.model('DropdownConfig', dropdownConfigSchema);

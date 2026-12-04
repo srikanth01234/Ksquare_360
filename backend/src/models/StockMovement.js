@@ -78,5 +78,7 @@ const stockMovementSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(stockMovementSchema, { entity: 'StockMovement', siteField: 'site' });
+
 module.exports = mongoose.model('StockMovement', stockMovementSchema);
 

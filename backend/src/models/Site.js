@@ -74,5 +74,7 @@ const siteSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(siteSchema, { entity: 'Site', siteField: '_id' });
+
 module.exports = mongoose.model('Site', siteSchema);
 

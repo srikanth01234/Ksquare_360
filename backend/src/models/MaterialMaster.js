@@ -64,5 +64,7 @@ const materialMasterSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(materialMasterSchema, { entity: 'MaterialMaster' });
+
 module.exports = mongoose.model('MaterialMaster', materialMasterSchema);
 

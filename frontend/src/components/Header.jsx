@@ -1,7 +1,10 @@
 import React from 'react';
-import { Menu, ChevronDown, ArrowLeft } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import UserAvatar from './UserAvatar';
+import { Menu, ArrowLeft } from 'lucide-react';
 
-export default function Header({ title = 'Dashboard', onBack = null }) {
+export default function Header({ title = 'Dashboard', onBack = null, onChangePassword }) {
+  const { user } = useAuth();
   return (
     <header className="h-16 bg-white border-b border-slate-100 px-6 flex items-center justify-between sticky top-0 z-20">
       {/* Left: Back button or Hamburger & Title */}
@@ -23,15 +26,13 @@ export default function Header({ title = 'Dashboard', onBack = null }) {
         <h1 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
       </div>
 
-      {/* Right: Admin Profile */}
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2.5 cursor-pointer hover:opacity-90 transition-opacity">
-          <div className="w-9 h-9 rounded-full bg-[#0072ff] text-white font-bold flex items-center justify-center text-sm shadow-sm shadow-blue-600/30">
-            A
-          </div>
-          <span className="text-sm font-semibold text-slate-800">Admin</span>
-          <ChevronDown size={15} className="text-slate-500" />
+        <UserAvatar name={user?.name} photoUrl={user?.photoUrl} size="lg" />
+        <div>
+          <p className="text-sm font-semibold text-slate-800">{user?.name}</p>
+          <p className="text-xs text-slate-500">{user?.role.name}</p>
         </div>
+        <button type="button" onClick={onChangePassword} className="rounded-lg border px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Change password</button>
       </div>
     </header>
   );

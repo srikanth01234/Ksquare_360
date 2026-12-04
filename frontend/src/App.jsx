@@ -18,10 +18,33 @@ import MasterData from './pages/MasterData';
 import Godown from './pages/Godown';
 import Payments from './pages/Payments';
 import { INITIAL_MATERIALS } from './constants/materialsData';
+import Login from './pages/Login';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { navPermissions } from './context/navigation';
 import { DropdownProvider } from './context/DropdownContext';
 
 export default function App() {
-  const [activeNav, setActiveNav] = useState('Dashboard');
+  return <AuthProvider><AuthGate /></AuthProvider>;
+}
+
+function AuthGate() {
+  const { user, checking, connectionError, refresh } = useAuth();
+  if (checking) return <p className="grid min-h-screen place-content-center text-slate-600" role="status">Checking session...</p>;
+  if (connectionError) return <div className="grid min-h-screen place-content-center gap-3">
+    <p role="alert">{connectionError}</p><button onClick={() => refresh()} className="rounded-lg bg-emerald-700 p-2 text-white">Try again</button>
+  </div>;
+  if (!user) return <Login key="sign-in" />;
+  if (user.mustChangePassword) return <Login key="temporary-password" changeRequired />;
+  const accessKey = [user._id, user.role.key, user.role.scope, ...user.role.permissions, ...user.sites].join(':');
+  return <Workspace key={accessKey} />;
+}
+
+function Workspace() {
+  const { can } = useAuth();
+  const [selectedNav, setActiveNav] = useState('Dashboard');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const allowed = nav => nav === 'Settings' || Boolean(navPermissions[nav]?.some(can));
+  const activeNav = allowed(selectedNav) ? selectedNav : Object.keys(navPermissions).find(allowed) || 'Settings';
   const [selectedSite, setSelectedSite] = useState(null);
   const [selectedSiteExpense, setSelectedSiteExpense] = useState(null);
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
@@ -30,6 +53,7 @@ export default function App() {
   const [materials, setMaterials] = useState(INITIAL_MATERIALS);
 
   const handleNavChange = (nav) => {
+    if (!allowed(nav)) return;
     setActiveNav(nav);
     if (nav !== 'Sites') {
       setSelectedSite(null);
@@ -42,6 +66,8 @@ export default function App() {
     }
   };
 
+  if (changingPassword) return <Login onCancel={() => setChangingPassword(false)} />;
+
   return (
     <DropdownProvider>
     <div className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans antialiased text-slate-800">
@@ -49,12 +75,14 @@ export default function App() {
       <Sidebar
         activeNav={activeNav}
         setActiveNav={handleNavChange}
+        allowed={allowed}
       />
 
       {/* 2. Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#f8fafc]">
         {/* Top Header */}
         <Header
+          onChangePassword={() => setChangingPassword(true)}
           title={
             selectedSite
               ? selectedSite.name
@@ -81,7 +109,7 @@ export default function App() {
               : activeNav === 'Master Data'
               ? 'Master Data'
               : activeNav === 'Settings'
-              ? 'User Management'
+              ? 'Settings'
               : activeNav
           }
           onBack={
@@ -117,7 +145,8 @@ export default function App() {
               {activeNav === 'Dashboard' && (
                 <Dashboard
                   onNavigate={(nav, site) => {
-                    setActiveNav(nav);
+                    if (!allowed(nav)) return;
+                    handleNavChange(nav);
                     if (site) setSelectedSite(site);
                   }}
                 />

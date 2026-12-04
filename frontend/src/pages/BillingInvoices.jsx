@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   FileText,
@@ -27,6 +29,7 @@ import {
 import { invoiceApi, siteApi } from '../services/api';
 
 export default function BillingInvoices({ onCreateInvoiceClick = () => {} }) {
+  const { can } = useAuth();
   const [activeTab, setActiveTab] = useState('Invoices');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSite, setSelectedSite] = useState('All Sites');
@@ -155,7 +158,7 @@ export default function BillingInvoices({ onCreateInvoiceClick = () => {} }) {
         </div>
 
         {/* Create Invoice Button */}
-        <button
+        <button style={can('invoices:create') ? undefined : { display: 'none' }}
           onClick={onCreateInvoiceClick}
           className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs md:text-sm font-bold shadow-lg shadow-emerald-800/25 transition-all cursor-pointer self-start md:self-auto"
         >
@@ -364,6 +367,7 @@ export default function BillingInvoices({ onCreateInvoiceClick = () => {} }) {
                 <th className="py-3 px-3">Balance (₹)</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-center">Actions</th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -471,7 +475,7 @@ export default function BillingInvoices({ onCreateInvoiceClick = () => {} }) {
                       >
                         <Download size={13} />
                       </button>
-                      <button
+                      <button style={can('invoices:delete') ? undefined : { display: 'none' }}
                         title="Delete Invoice"
                         onClick={() => handleDeleteInvoice(inv.id)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors"
@@ -480,6 +484,7 @@ export default function BillingInvoices({ onCreateInvoiceClick = () => {} }) {
                       </button>
                     </div>
                   </td>
+                  <td className="px-4 py-3"><PerformedBy record={inv} entity="Invoice" /></td>
                 </tr>
               ))}
             </tbody>

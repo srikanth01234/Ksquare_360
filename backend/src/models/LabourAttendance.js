@@ -68,5 +68,7 @@ const labourAttendanceSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(labourAttendanceSchema, { entity: 'LabourAttendance', siteField: 'site' });
+
 module.exports = mongoose.model('LabourAttendance', labourAttendanceSchema);
 

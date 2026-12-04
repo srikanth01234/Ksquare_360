@@ -102,5 +102,7 @@ const labourSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(labourSchema, { entity: 'Labour', siteField: 'currentSite' });
+
 module.exports = mongoose.model('Labour', labourSchema);
 

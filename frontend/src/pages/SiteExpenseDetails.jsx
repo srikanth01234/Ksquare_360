@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
@@ -41,6 +43,7 @@ export default function SiteExpenseDetails({
   site = null,
   onBack = () => {},
 }) {
+  const { can } = useAuth();
   const [activeTab, setActiveTab] = useState('All Expenses');
   const [searchQuery, setSearchQuery] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('ALL'); // 'ALL' | 'Paid' | 'Pending'
@@ -435,7 +438,7 @@ export default function SiteExpenseDetails({
             <Download size={14} className="text-slate-500" />
             <span>Export CSV</span>
           </button>
-          <button
+          <button style={can('expenses:create') ? undefined : { display: 'none' }}
             onClick={() => setIsAddExpenseOpen(true)}
             className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs font-bold shadow-md shadow-emerald-800/20 transition-all cursor-pointer"
           >
@@ -612,19 +615,20 @@ export default function SiteExpenseDetails({
                 <th className="py-3.5 px-4 text-right">Amount (₹)</th>
                 <th className="py-3.5 px-4 text-center">Payment</th>
                 <th className="py-3.5 px-4 text-center">Actions</th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="11" className="py-12 text-center text-slate-400">
+                  <td colSpan="12" className="py-12 text-center text-slate-400">
                     <Clock size={24} className="mx-auto mb-2 text-slate-300 animate-spin" />
                     <div className="font-semibold text-slate-600">Loading site expenses...</div>
                   </td>
                 </tr>
               ) : filteredEntries.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="py-12 text-center text-slate-400">
+                  <td colSpan="12" className="py-12 text-center text-slate-400">
                     <Package size={28} className="mx-auto mb-2 text-slate-300" />
                     <div className="font-bold text-slate-600">No {activeTab.toLowerCase()} recorded for this site yet.</div>
                     <div className="text-xs text-slate-400 mt-1">Click "+ Add Expense" above to record a new expense.</div>
@@ -698,7 +702,7 @@ export default function SiteExpenseDetails({
                           </button>
 
                           {/* Edit Expense */}
-                          <button
+                          <button style={can('expenses:edit') ? undefined : { display: 'none' }}
                             title="Edit this expense"
                             onClick={() => handleOpenEdit(row)}
                             className="p-1 text-slate-400 hover:text-amber-600 transition-colors cursor-pointer"
@@ -708,7 +712,7 @@ export default function SiteExpenseDetails({
 
                           {/* Quick Pay */}
                           {row.payment !== 'Paid' && (
-                            <button
+                            <button style={can('payments:create') ? undefined : { display: 'none' }}
                               title="Clear / Pay this bill"
                               onClick={() => handleClearPayment(row)}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-bold transition-all cursor-pointer shadow-2xs"
@@ -719,7 +723,7 @@ export default function SiteExpenseDetails({
                           )}
 
                           {/* Delete */}
-                          <button
+                          <button style={can('expenses:delete') ? undefined : { display: 'none' }}
                             title="Delete expense"
                             onClick={() => handleDeleteExpense(row._id || row.id)}
                             className="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-1"
@@ -728,6 +732,7 @@ export default function SiteExpenseDetails({
                           </button>
                         </div>
                       </td>
+                      <td className="px-4 py-3"><PerformedBy record={row} entity="Expense" /></td>
                     </tr>
                   );
                 })

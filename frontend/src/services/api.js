@@ -3,15 +3,7 @@
  * Connects React 19 Frontend with Node.js / Express / MongoDB Atlas Backend
  */
 
-const RAW_API_URL = (
-  import.meta.env.VITE_API_URL || 'https://ksquare-360.onrender.com/api'
-)
-  .trim()
-  .replace(/\/+$/, '');
-
-const API_BASE_URL = RAW_API_URL.endsWith('/api')
-  ? RAW_API_URL
-  : `${RAW_API_URL}/api`;
+const API_BASE_URL = '/api';
 
 /**
  * Universal request helper with error handling & JSON formatting
@@ -27,6 +19,7 @@ async function request(endpoint, options = {}) {
 
   const config = {
     ...options,
+    credentials: 'same-origin',
     headers,
   };
 
@@ -35,6 +28,9 @@ async function request(endpoint, options = {}) {
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+        window.dispatchEvent(new Event('ksquare:session-ended'));
+      }
       const error = new Error(result.message || `HTTP Error ${response.status}`);
       error.status = response.status;
       error.data = result;
@@ -231,6 +227,32 @@ export const dropdownApi = {
     request(`/settings/dropdowns/${encodeURIComponent(key)}/reset`, {
       method: 'POST',
     }),
+};
+
+const json = (method, body) => ({ method, body: JSON.stringify(body) });
+
+export const authApi = {
+  me: () => request('/auth/me'),
+  login: data => request('/auth/login', json('POST', data)),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  changePassword: data => request('/auth/password', json('POST', data)),
+};
+
+export const accountsApi = {
+  users: () => request('/settings/users'),
+  roles: () => request('/settings/roles'),
+  saveUser: (id, data) => request('/settings/users' + (id ? '/' + id : ''), json(id ? 'PUT' : 'POST', data)),
+  saveRole: (id, data) => request('/settings/roles' + (id ? '/' + id : ''), json(id ? 'PUT' : 'POST', data)),
+  resetPassword: (id, password) => request('/settings/users/' + id + '/reset-password', json('POST', { password })),
+  uploadPhoto: (id, blob) => {
+    const form = new FormData();
+    form.append('photo', blob, 'avatar');
+    return request('/settings/users/' + id + '/photo', { method: 'PUT', body: form });
+  },
+};
+
+export const activityApi = {
+  list: params => request('/activity' + buildQuery(params)),
 };
 
 export default {

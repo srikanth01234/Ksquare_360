@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const Client = require('../models/Client');
 
 // @desc    Get all clients
@@ -116,7 +117,9 @@ exports.createClient = async (req, res, next) => {
 // @access  Public
 exports.updateClient = async (req, res, next) => {
   try {
-    const client = await Client.findByIdAndUpdate(req.params.id, req.body, {
+    const client = await Client.findByIdAndUpdate(req.params.id, { $set: Object.fromEntries(
+      Object.entries(req.body).filter(([key]) => ['name', 'email', 'phone', 'address', 'company', 'notes', 'status', 'contactPerson', 'gstNumber', 'type', 'companyName', 'location', 'city', 'state', 'pincode', 'gstNo', 'gst', 'remarks'].includes(key))
+    ) }, {
       new: true,
       runValidators: true,
     });
@@ -162,3 +165,6 @@ exports.deleteClient = async (req, res, next) => {
   }
 };
 
+for (const name of ['createClient', 'updateClient', 'deleteClient']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   Building2,
@@ -21,6 +23,7 @@ import AddSiteModal from '../components/AddSiteModal';
 import { siteApi } from '../services/api';
 
 export default function Sites({ onSelectSite = () => {} }) {
+  const { can } = useAuth();
   const [editingSite, setEditingSite] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('All Locations');
@@ -88,13 +91,7 @@ export default function Sites({ onSelectSite = () => {} }) {
       });
       await loadSites();
     } catch (err) {
-      console.warn('API create fallback to local state:', err.message);
-      const formattedSite = {
-        ...newSiteData,
-        id: String(sites.length + 1).padStart(2, '0'),
-        clientAvatar: newSiteData.client ? newSiteData.client[0].toUpperCase() : 'C',
-      };
-      setSites([formattedSite, ...sites]);
+      alert(err.message);
     }
   };
 
@@ -104,7 +101,7 @@ export default function Sites({ onSelectSite = () => {} }) {
       await siteApi.delete(id);
       await loadSites();
     } catch (err) {
-      setSites(sites.filter((site) => site.id !== id && site._id !== id));
+      alert(err.message);
     }
   };
 
@@ -114,11 +111,7 @@ export default function Sites({ onSelectSite = () => {} }) {
       await loadSites();
       setEditingSite(null);
     } catch (err) {
-      console.warn('API update fallback to local state:', err.message);
-      setSites((prev) =>
-        prev.map((s) => (s._id === id || s.id === id ? { ...s, ...updatedSiteData } : s))
-      );
-      setEditingSite(null);
+      alert(err.message);
     }
   };
 
@@ -364,12 +357,13 @@ export default function Sites({ onSelectSite = () => {} }) {
                 <th className="py-3.5 px-4 w-44">Progress</th>
                 <th className="py-3.5 px-4 text-center">Status</th>
                 <th className="py-3.5 px-4 text-center">Actions</th>
+                <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredSites.length === 0 ? (
                 <tr>
-                  <td colSpan="10" className="py-12 text-center text-slate-400">
+                  <td colSpan="11" className="py-12 text-center text-slate-400">
                     <Building2 className="w-10 h-10 mx-auto mb-2 text-slate-300 opacity-60" />
                     <p className="font-bold text-slate-700 text-sm">No construction sites found</p>
                     <p className="text-xs text-slate-400 mt-0.5">Create a new site in Master Data → Sites to get started.</p>
@@ -501,14 +495,14 @@ export default function Sites({ onSelectSite = () => {} }) {
                       >
                         <Eye size={14} />
                       </button>
-                      <button
+                      <button style={can('sites:edit') ? undefined : { display: 'none' }}
                         title="Edit Site"
                         onClick={() => setEditingSite(site)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/50 transition-colors cursor-pointer"
                       >
                         <Edit2 size={14} />
                       </button>
-                      <button
+                      <button style={can('sites:delete') ? undefined : { display: 'none' }}
                         title="Delete Site"
                         onClick={() => handleDeleteSite(site.id || site._id)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
@@ -517,6 +511,7 @@ export default function Sites({ onSelectSite = () => {} }) {
                       </button>
                     </div>
                   </td>
+                  <td className="px-4 py-3"><PerformedBy record={site} entity="Site" /></td>
                 </tr>
                   );
                 })

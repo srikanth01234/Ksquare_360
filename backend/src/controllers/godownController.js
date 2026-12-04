@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const GodownStock = require('../models/GodownStock');
 const StockMovement = require('../models/StockMovement');
 const MaterialMaster = require('../models/MaterialMaster');
@@ -56,6 +57,7 @@ exports.getGodownStocks = async (req, res, next) => {
 
       return {
         stockId: s._id,
+        performedBy: s.performedBy,
         materialId: s.material._id,
         code: s.material.code,
         name: s.material.name,
@@ -320,3 +322,6 @@ exports.getStockMovements = async (req, res, next) => {
   }
 };
 
+for (const name of ['recordStockInward', 'recordStockOutward']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
@@ -40,6 +42,7 @@ import AddDailyUpdateModal from '../components/AddDailyUpdateModal';
 import AddSiteModal from '../components/AddSiteModal';
 
 export default function SiteDetails({ site = null, onBack = () => { } }) {
+  const { can } = useAuth();
   const [activeTab, setActiveTab] = useState('Overview');
   const [currentSite, setCurrentSite] = useState(site || {
     name: 'New Project',
@@ -85,9 +88,9 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
     const scope = { siteId: sId };
     const results = await Promise.allSettled([
       siteApi.getById(sId),
-      getAllPages(expenseApi.getAll, scope),
-      getAllPages(dailyUpdateApi.getAll, scope),
-      getAllPages(invoiceApi.getAll, scope),
+      can('expenses:view') ? getAllPages(expenseApi.getAll, scope) : [],
+      can('dailyUpdates:view') ? getAllPages(dailyUpdateApi.getAll, scope) : [],
+      can('invoices:view') ? getAllPages(invoiceApi.getAll, scope) : [],
     ]);
     const [details, expenses, updates, invoices] = results;
     if (details.status === 'fulfilled') setCurrentSite(details.value.data);
@@ -233,7 +236,12 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
     { id: 'Expenses', label: 'All Expenses', icon: Wallet, count: siteExpenses.length },
     { id: 'Daily Updates', label: 'Daily Updates', icon: CalendarDays, count: siteUpdates.length },
     { id: 'Billing', label: 'Billing', icon: FileSpreadsheet, count: siteInvoices.length },
-  ];
+  ].filter(tab => {
+    if (tab.id === 'Overview') return true;
+    if (tab.id === 'Daily Updates') return can('dailyUpdates:view');
+    if (tab.id === 'Billing') return can('invoices:view');
+    return can('expenses:view');
+  });
 
   // Activities list (from backend or live updates)
   const recentActivities = siteUpdates.length > 0
@@ -335,9 +343,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
       setIsEditSiteModalOpen(false);
       await loadAllSiteData();
     } catch (err) {
-      console.warn('Could not update site:', err.message);
-      setCurrentSite((prev) => ({ ...prev, ...updatedSiteData }));
-      setIsEditSiteModalOpen(false);
+      alert(err.message);
     }
   };
 
@@ -481,7 +487,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
         {/* Right Actions & Site Photo */}
         <div className="flex flex-col justify-between items-end gap-3 shrink-0">
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <button
+            <button style={can('sites:edit') ? undefined : { display: 'none' }}
               onClick={() => setIsEditSiteModalOpen(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold shadow-2xs transition-all cursor-pointer"
               title="Edit Site Details"
@@ -489,14 +495,14 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
               <Edit size={14} className="text-amber-600" />
               <span>Edit Site</span>
             </button>
-            <button
+            <button style={can('dailyUpdates:create') ? undefined : { display: 'none' }}
               onClick={() => setIsUpdateModalOpen(true)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold shadow-2xs transition-all cursor-pointer"
             >
               <Plus size={14} className="text-emerald-600" />
               <span>+ Add Update</span>
             </button>
-            <button
+            <button style={can('expenses:create') ? undefined : { display: 'none' }}
               onClick={() => setIsExpenseModalOpen(true)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008744] hover:bg-[#00743a] text-white text-xs font-bold shadow-md shadow-emerald-800/20 transition-all cursor-pointer"
             >
@@ -725,7 +731,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                     <span>Recent Activities</span>
                   </div>
                   <button
-                    onClick={() => setActiveTab('Daily Updates')}
+                    style={can('dailyUpdates:view') ? undefined : { display: 'none' }} onClick={() => setActiveTab('Daily Updates')}
                     className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <span>View All</span>
@@ -739,7 +745,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                       <Zap size={20} className="mx-auto mb-1.5 text-slate-300 opacity-60" />
                       <p className="text-xs font-semibold text-slate-600">No activities recorded yet</p>
                       <p className="text-[11px] text-slate-400">Updates, material dispatches and labour logs will show here.</p>
-                      <button
+                      <button style={can('dailyUpdates:create') ? undefined : { display: 'none' }}
                         onClick={() => setIsUpdateModalOpen(true)}
                         className="mt-3 text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                       >
@@ -771,7 +777,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                     <span>Recent Expenses</span>
                   </div>
                   <button
-                    onClick={() => setActiveTab('Expenses')}
+                    style={can('expenses:view') ? undefined : { display: 'none' }} onClick={() => setActiveTab('Expenses')}
                     className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <span>View All</span>
@@ -785,7 +791,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                       <Wallet size={20} className="mx-auto mb-1.5 text-slate-300 opacity-60" />
                       <p className="text-xs font-semibold text-slate-600">No expenses recorded yet</p>
                       <p className="text-[11px] text-slate-400">Add materials, labour wages or rental payments to track costs.</p>
-                      <button
+                      <button style={can('expenses:create') ? undefined : { display: 'none' }}
                         onClick={() => setIsExpenseModalOpen(true)}
                         className="mt-3 text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                       >
@@ -842,7 +848,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                   <Info size={16} className="text-emerald-600" />
                   <span>Site Information</span>
                 </div>
-                <button
+                <button style={can('sites:edit') ? undefined : { display: 'none' }}
                   onClick={() => setIsEditSiteModalOpen(true)}
                   className="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 cursor-pointer transition-colors"
                   title="Edit Site Details"
@@ -1027,7 +1033,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                   className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
-              <button
+              <button style={can('expenses:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsExpenseModalOpen(true)}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008744] hover:bg-[#00743a] text-white text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
               >
@@ -1050,6 +1056,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                   <th className="py-3.5 px-4 text-right">Amount (₹)</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-center">Action</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1069,7 +1076,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                   if (filteredExp.length === 0) {
                     return (
                       <tr>
-                        <td colSpan="9" className="py-12 text-center text-slate-400">
+                        <td colSpan="10" className="py-12 text-center text-slate-400">
                           <Wallet size={28} className="mx-auto mb-2 text-slate-300 opacity-60" />
                           <div className="font-bold text-slate-700">No {activeTab.toLowerCase()} expenses found.</div>
                           <div className="text-xs text-slate-400 mt-1">Click "+ Add Expense" above to add your first record.</div>
@@ -1138,7 +1145,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           {e.paymentStatus !== 'Paid' && (
-                            <button
+                            <button style={can('payments:create') ? undefined : { display: 'none' }}
                               title="Clear / Pay this bill"
                               onClick={() => handleClearExpensePayment(e)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-bold transition-all cursor-pointer shadow-2xs"
@@ -1147,7 +1154,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                               <span>Pay</span>
                             </button>
                           )}
-                          <button
+                          <button style={can('expenses:delete') ? undefined : { display: 'none' }}
                             title="Delete expense"
                             onClick={() => handleDeleteExpense(e._id || e.id)}
                             className="text-slate-400 hover:text-rose-600 transition-colors p-1 cursor-pointer"
@@ -1156,6 +1163,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                           </button>
                         </div>
                       </td>
+                      <td className="px-4 py-3"><PerformedBy record={e} entity="Expense" /></td>
                     </tr>
                   ));
                 })()}
@@ -1179,7 +1187,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
               </div>
             </div>
 
-            <button
+            <button style={can('dailyUpdates:create') ? undefined : { display: 'none' }}
               onClick={() => setIsUpdateModalOpen(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008744] hover:bg-[#00743a] text-white text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
             >
@@ -1211,6 +1219,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                       {u.materialsUsed && <span>Materials {u.materialsUsed}</span>}
                       <span>Date: <strong className="text-slate-700">{formatDate(u.date)}</strong></span>
                       <span>•</span>
+                      <PerformedBy record={u} entity="DailyUpdate" />
                       <span>Workers Present: <strong className="text-blue-700">{u.workersCount ?? u.labourCount ?? 0}</strong></span>
                     </div>
                   </div>
@@ -1247,12 +1256,13 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                   <th className="py-3 px-4 text-right">Paid (₹)</th>
                   <th className="py-3 px-4 text-right">Balance Due (₹)</th>
                   <th className="py-3 px-4 text-center">Status</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {siteInvoices.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="py-12 text-center text-slate-400">
+                    <td colSpan="8" className="py-12 text-center text-slate-400">
                       <FileSpreadsheet size={28} className="mx-auto mb-2 text-slate-300" />
                       <div className="font-bold text-slate-700">No invoices generated for this site yet.</div>
                       <div className="text-xs text-slate-400 mt-1">Create an invoice from the Billing & Invoices section.</div>
@@ -1273,6 +1283,7 @@ export default function SiteDetails({ site = null, onBack = () => { } }) {
                           {inv.paymentStatus || 'Pending'}
                         </span>
                       </td>
+                      <td className="px-4 py-3"><PerformedBy record={inv} entity="Invoice" /></td>
                     </tr>
                   ))
                 )}

@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   Layers,
@@ -39,7 +41,10 @@ export default function MasterData({
   materials: externalMaterials,
   setMaterials: externalSetMaterials,
 }) {
-  const [activeTab, setActiveTab] = useState('Clients'); // 'Clients' | 'Employees' | 'Materials'
+  const { can } = useAuth();
+  const tabPermissions = { Clients: 'clients:view', Employees: 'employees:view', Materials: 'materials:view', Sites: 'sites:view' };
+  const [selectedTab, setActiveTab] = useState('Clients');
+  const activeTab = can(tabPermissions[selectedTab]) ? selectedTab : Object.keys(tabPermissions).find(tab => can(tabPermissions[tab])); // 'Clients' | 'Employees' | 'Materials'
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals state
@@ -65,10 +70,10 @@ export default function MasterData({
 
   // Load from MongoDB Atlas on mount
   useEffect(() => {
-    loadMaterials();
-    loadClients();
-    loadEmployees();
-    loadSites();
+    if (can('materials:view')) loadMaterials();
+    if (can('clients:view')) loadClients();
+    if (can('employees:view')) loadEmployees();
+    if (can('sites:view')) loadSites();
   }, []);
 
   const loadMaterials = async () => {
@@ -78,6 +83,8 @@ export default function MasterData({
       if (Array.isArray(list) && list.length > 0) {
         const formatted = list.map((m) => ({
           id: m._id || m.id,
+          _id: m._id,
+          performedBy: m.performedBy,
           code: m.code,
           name: m.name,
           category: m.category,
@@ -104,6 +111,8 @@ export default function MasterData({
       const list = res.data || res || [];
       const formatted = list.map((c) => ({
         id: c._id || c.id,
+          _id: c._id,
+          performedBy: c.performedBy,
         initials: c.initials || (c.name ? c.name.slice(0, 2).toUpperCase() : 'CL'),
         name: c.name,
         type: c.type || 'Individual',
@@ -130,6 +139,8 @@ export default function MasterData({
       const list = res.data || res || [];
       const formatted = list.map((e) => ({
         id: e._id || e.id,
+          _id: e._id,
+          performedBy: e.performedBy,
         empId: e.empId,
         initials: e.initials || (e.name ? e.name.slice(0, 2).toUpperCase() : 'EM'),
         name: e.name,
@@ -198,14 +209,7 @@ export default function MasterData({
       await loadSites();
       await loadClients();
     } catch (err) {
-      console.warn('API create site fallback to local state:', err.message);
-      setSites((prev) => [
-        {
-          ...newSiteData,
-          id: Date.now().toString(),
-        },
-        ...prev,
-      ]);
+      alert(err.message);
     }
   };
 
@@ -215,11 +219,7 @@ export default function MasterData({
       await loadSites();
       setEditingSite(null);
     } catch (err) {
-      console.warn('API update site fallback to local state:', err.message);
-      setSites((prev) =>
-        prev.map((s) => (s._id === id || s.id === id ? { ...s, ...updatedSiteData } : s))
-      );
-      setEditingSite(null);
+      alert(err.message);
     }
   };
 
@@ -229,115 +229,45 @@ export default function MasterData({
       await siteApi.delete(id);
       await loadSites();
     } catch (err) {
-      console.warn('Could not delete site:', err.message);
-      setSites((prev) => prev.filter((s) => s.id !== id && s._id !== id));
+      alert(err.message);
     }
   };
 
-  // Toggle Active / Inactive status for Material
   const handleToggleStatus = async (id) => {
-    const item = materialsList.find((m) => m.id === id);
+    const item = materialsList.find(material => material.id === id);
     if (!item) return;
-    const newStatus = item.status === 'Active' ? 'Inactive' : 'Active';
     try {
-      await materialApi.update(id, { status: newStatus });
-    } catch (err) {
-      console.warn('Could not update status in DB:', err.message);
+      await materialApi.update(id, { status: item.status === 'Active' ? 'Inactive' : 'Active' });
+      await loadMaterials();
+    } catch (error) {
+      alert(error.message);
     }
-    setMaterialsList((prev) =>
-      prev.map((m) =>
-        m.id === id
-          ? { ...m, status: newStatus }
-          : m
-      )
-    );
   };
 
-  const handleSaveMaterial = async (newMat) => {
+  const handleSaveMaterial = async (material) => {
     try {
-      const payload = {
-        name: newMat.name,
-        category: newMat.category || 'General',
-        unit: newMat.unit || 'Bags',
-        size: newMat.size || '',
-        type: newMat.type || '',
-        brand: newMat.brand || '',
-        status: 'Active',
-        description: newMat.description || '',
-      };
-      const res = await materialApi.create(payload);
-      if (res && res.data) {
-        const m = res.data;
-        const formatted = {
-          id: m._id || m.id,
-          code: m.code,
-          name: m.name,
-          category: m.category,
-          unit: m.unit,
-          size: m.size || '',
-          type: m.type || '',
-          brand: m.brand || '',
-          description: m.description || '',
-          status: m.status || 'Active',
-          stock: 0,
-          img: m.imageUrl || '',
-        };
-        setMaterialsList((prev) => [formatted, ...prev]);
-        return;
-      }
-    } catch (err) {
-      console.warn('Failed to save material to DB, falling back to local state:', err.message);
+      await materialApi.create({
+        name: material.name,
+        category: material.category || 'General',
+        unit: material.unit || 'Bags',
+        size: material.size || '',
+        type: material.type || '',
+        brand: material.brand || '',
+        description: material.description || '',
+      });
+      await loadMaterials();
+    } catch (error) {
+      alert(error.message);
     }
-
-    const created = {
-      id: `MAT-${Date.now().toString().slice(-4)}`,
-      name: newMat.name,
-      category: newMat.category || 'General',
-      unit: newMat.unit || 'Bags',
-      size: newMat.size || '',
-      type: newMat.type || '',
-      brand: newMat.brand || '',
-      stock: 0,
-      availableQuantity: 0,
-      totalPurchased: 0,
-      totalIssued: 0,
-      minStock: 10,
-      minStockLevel: 10,
-      status: 'Active',
-      image: newMat.image || 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=600&q=80',
-      description: newMat.description || 'Custom construction material added to catalogue.',
-    };
-    setMaterialsList((prev) => [created, ...prev]);
   };
 
-  // Save new client to MongoDB Atlas
-  const handleSaveClient = async (newClientData) => {
+  const handleSaveClient = async (client) => {
     try {
-      const res = await clientApi.create(newClientData);
-      if (res && res.data) {
-        await loadClients();
-        return;
-      }
-    } catch (err) {
-      console.warn('Failed to save client to DB:', err.message);
+      await clientApi.create(client);
+      await loadClients();
+    } catch (error) {
+      alert(error.message);
     }
-    // Optimistic fallback
-    const initials = newClientData.name
-      ? newClientData.name.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase()
-      : 'CL';
-    const fallback = {
-      id: Date.now().toString(),
-      initials,
-      name: newClientData.name,
-      type: newClientData.type || 'Individual',
-      phone: newClientData.phone || '-',
-      email: newClientData.email || '-',
-      location: newClientData.city ? `${newClientData.city}, TN` : 'Tamil Nadu',
-      projects: '0 Projects',
-      status: 'Active',
-      avatarBg: 'bg-emerald-100 text-emerald-800',
-    };
-    setClients((prev) => [fallback, ...prev]);
   };
 
   const handleDeleteClient = async (id) => {
@@ -350,38 +280,13 @@ export default function MasterData({
     }
   };
 
-  // Save new employee to MongoDB Atlas
-  const handleSaveEmployee = async (newEmpData) => {
+  const handleSaveEmployee = async (employee) => {
     try {
-      const res = await employeeApi.create(newEmpData);
-      if (res && res.data) {
-        await loadEmployees();
-        return;
-      }
-    } catch (err) {
-      console.warn('Failed to save employee to DB:', err.message);
+      await employeeApi.create(employee);
+      await loadEmployees();
+    } catch (error) {
+      alert(error.message);
     }
-    // Optimistic fallback
-    const initials = newEmpData.name
-      ? newEmpData.name.split(' ').slice(0, 2).map((n) => n[0]).join('').toUpperCase()
-      : 'EM';
-    const fallback = {
-      id: Date.now().toString(),
-      empId: newEmpData.empId || `EMP-${Date.now().toString().slice(-3)}`,
-      initials,
-      name: newEmpData.name,
-      phone: newEmpData.phone || '-',
-      email: newEmpData.email || '-',
-      designation: newEmpData.designation || 'Site Engineer',
-      department: newEmpData.department || 'Civil',
-      joiningDate: new Date().toLocaleDateString('en-IN'),
-      salary: parseFloat(newEmpData.salary) || 0,
-      assignedSite: newEmpData.assignedSite || 'All Sites',
-      employmentType: newEmpData.employmentType || 'Permanent',
-      status: 'Active',
-      avatarBg: 'bg-blue-100 text-blue-800',
-    };
-    setEmployees((prev) => [fallback, ...prev]);
   };
 
   const handleDeleteEmployee = async (id) => {
@@ -454,6 +359,7 @@ export default function MasterData({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Materials Tab */}
         <button
+          style={can('materials:view') ? undefined : { display: 'none' }}
           onClick={() => { setActiveTab('Materials'); setSearchQuery(''); }}
           className={`flex items-center gap-4 p-5 rounded-2xl text-left transition-all duration-300 cursor-pointer ${
             activeTab === 'Materials'
@@ -482,6 +388,7 @@ export default function MasterData({
 
         {/* Clients Tab */}
         <button
+          style={can('clients:view') ? undefined : { display: 'none' }}
           onClick={() => { setActiveTab('Clients'); setSearchQuery(''); }}
           className={`flex items-center gap-4 p-5 rounded-2xl text-left transition-all duration-300 cursor-pointer ${
             activeTab === 'Clients'
@@ -510,6 +417,7 @@ export default function MasterData({
 
         {/* Employees Tab */}
         <button
+          style={can('employees:view') ? undefined : { display: 'none' }}
           onClick={() => { setActiveTab('Employees'); setSearchQuery(''); }}
           className={`flex items-center gap-4 p-5 rounded-2xl text-left transition-all duration-300 cursor-pointer ${
             activeTab === 'Employees'
@@ -538,6 +446,7 @@ export default function MasterData({
 
         {/* Sites Tab */}
         <button
+          style={can('sites:view') ? undefined : { display: 'none' }}
           onClick={() => { setActiveTab('Sites'); setSearchQuery(''); }}
           className={`flex items-center gap-4 p-5 rounded-2xl text-left transition-all duration-300 cursor-pointer ${
             activeTab === 'Sites'
@@ -600,7 +509,7 @@ export default function MasterData({
                 />
               </div>
 
-              <button
+              <button style={can('clients:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsClientModalOpen(true)}
                 className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs font-bold shadow-md shadow-emerald-800/25 transition-all cursor-pointer whitespace-nowrap"
               >
@@ -669,7 +578,7 @@ export default function MasterData({
                       ? 'No clients match your search query.'
                       : 'No clients registered yet. Click "Add Client" above to create your first client profile.'}
                   </p>
-                  <button
+                  <button style={can('clients:create') ? undefined : { display: 'none' }}
                     onClick={() => setIsClientModalOpen(true)}
                     className="inline-flex items-center gap-2 bg-[#008744] text-white rounded-xl px-4 py-2 text-xs font-bold cursor-pointer hover:bg-[#00743a] transition-all"
                   >
@@ -734,13 +643,14 @@ export default function MasterData({
 
                       {/* Actions */}
                       <div className="flex items-center gap-1.5 self-end md:self-center">
-                        <button
+                        <button style={can('clients:delete') ? undefined : { display: 'none' }}
                           onClick={() => handleDeleteClient(client.id)}
                           className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
                           title="Delete client"
                         >
                           <Trash2 size={13} />
                         </button>
+                        <PerformedBy record={client} entity="Client" />
                       </div>
                     </div>
                   ))}
@@ -779,7 +689,7 @@ export default function MasterData({
                 />
               </div>
 
-              <button
+              <button style={can('employees:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsEmployeeModalOpen(true)}
                 className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs font-bold shadow-md shadow-emerald-800/25 transition-all cursor-pointer whitespace-nowrap"
               >
@@ -831,7 +741,7 @@ export default function MasterData({
                     ? 'No employees match your search query.'
                     : 'No employees recorded yet. Click "Add Employee" above to add your first staff member.'}
                 </p>
-                <button
+                <button style={can('employees:create') ? undefined : { display: 'none' }}
                   onClick={() => setIsEmployeeModalOpen(true)}
                   className="inline-flex items-center gap-2 bg-[#008744] text-white rounded-xl px-4 py-2 text-xs font-bold cursor-pointer hover:bg-[#00743a] transition-all"
                 >
@@ -851,6 +761,7 @@ export default function MasterData({
                       <th className="py-3.5 px-4 text-right">Salary (₹)</th>
                       <th className="py-3.5 px-4 text-center">Status</th>
                       <th className="py-3.5 px-4 text-center">Actions</th>
+                      <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -895,7 +806,7 @@ export default function MasterData({
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-center">
-                          <button
+                          <button style={can('employees:delete') ? undefined : { display: 'none' }}
                             onClick={() => handleDeleteEmployee(emp.id)}
                             className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
                             title="Delete employee"
@@ -903,6 +814,7 @@ export default function MasterData({
                             <Trash2 size={13} />
                           </button>
                         </td>
+                        <td className="px-4 py-3"><PerformedBy record={emp} entity="Employee" /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -935,7 +847,7 @@ export default function MasterData({
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
-              <button
+              <button style={can('materials:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsMaterialModalOpen(true)}
                 className="flex items-center gap-2 bg-[#0072ff] hover:bg-blue-600 text-white rounded-xl px-4 py-2 text-xs font-bold shadow-md shadow-blue-500/20 transition-all cursor-pointer"
               >
@@ -1015,6 +927,7 @@ export default function MasterData({
                     <th className="py-3 px-4">Measurement Unit</th>
                     <th className="py-3 px-4">Size / Type / Brand</th>
                     <th className="py-3 px-4 text-center">Status</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1096,7 +1009,7 @@ export default function MasterData({
                             )}
                           </td>
                           <td className="py-3 px-4 text-center">
-                            <button
+                            <button style={can('materials:edit') ? undefined : { display: 'none' }}
                               onClick={() => handleToggleStatus(mat.id)}
                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-all ${
                                 isActive
@@ -1112,6 +1025,7 @@ export default function MasterData({
                               <span>{isActive ? 'Active' : 'Inactive'}</span>
                             </button>
                           </td>
+                          <td className="px-4 py-3"><PerformedBy record={mat} entity="MaterialMaster" /></td>
                         </tr>
                       );
                     })}
@@ -1150,7 +1064,7 @@ export default function MasterData({
                 />
               </div>
 
-              <button
+              <button style={can('sites:create') ? undefined : { display: 'none' }}
                 onClick={() => {
                   setEditingSite(null);
                   setIsSiteModalOpen(true);
@@ -1205,7 +1119,7 @@ export default function MasterData({
                     ? 'No sites match your search query.'
                     : 'No sites registered yet. Click "Add Site" above to create your first construction project.'}
                 </p>
-                <button
+                <button style={can('sites:create') ? undefined : { display: 'none' }}
                   onClick={() => {
                     setEditingSite(null);
                     setIsSiteModalOpen(true);
@@ -1227,6 +1141,7 @@ export default function MasterData({
                       <th className="py-3.5 px-4 text-right">Contract Budget (₹)</th>
                       <th className="py-3.5 px-4 text-center">Status</th>
                       <th className="py-3.5 px-4 text-center">Actions</th>
+                      <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1279,14 +1194,14 @@ export default function MasterData({
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            <button
+                            <button style={can('sites:edit') ? undefined : { display: 'none' }}
                               onClick={() => setEditingSite(site)}
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/50 transition-colors cursor-pointer"
                               title="Edit site"
                             >
                               <Edit2 size={13} />
                             </button>
-                            <button
+                            <button style={can('sites:delete') ? undefined : { display: 'none' }}
                               onClick={() => handleDeleteSite(site.id || site._id)}
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
                               title="Delete site"
@@ -1295,6 +1210,7 @@ export default function MasterData({
                             </button>
                           </div>
                         </td>
+                        <td className="px-4 py-3"><PerformedBy record={site} entity="Site" /></td>
                       </tr>
                     ))}
                   </tbody>

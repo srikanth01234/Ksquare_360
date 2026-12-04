@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { modalBackdropVariants, modalContentVariants } from '../utils/animations';
@@ -39,6 +41,7 @@ import { getAllPages, paymentApi, siteApi } from '../services/api';
 import { useDropdowns } from '../context/DropdownContext';
 
 export default function Payments() {
+  const { can } = useAuth();
   const { getOptions } = useDropdowns();
   const paymentModeOptions = getOptions('payments.modes', [
     'Bank Transfer (NEFT)',
@@ -730,7 +733,7 @@ export default function Payments() {
             <span>Export CSV</span>
           </button>
 
-          <button
+          <button style={can('payments:create') ? undefined : { display: 'none' }}
             onClick={handleOpenReceivedModal}
             className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-4 py-2.5 text-xs font-bold shadow-md shadow-emerald-800/20 transition-all cursor-pointer whitespace-nowrap"
           >
@@ -738,7 +741,7 @@ export default function Payments() {
             <span>+ Receive Client Payment</span>
           </button>
 
-          <button
+          <button style={can('payments:create') ? undefined : { display: 'none' }}
             onClick={() => setIsOutgoingModalOpen(true)}
             className="flex items-center gap-2 bg-[#0072ff] hover:bg-blue-600 text-white rounded-xl px-4 py-2.5 text-xs font-bold shadow-md shadow-blue-500/20 transition-all cursor-pointer whitespace-nowrap"
           >
@@ -1044,19 +1047,20 @@ export default function Payments() {
                   <th className="py-3.5 px-4 text-right">Received Amount</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-center">Actions</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="10" className="py-12 text-center text-slate-400">
+                    <td colSpan="11" className="py-12 text-center text-slate-400">
                       <Clock size={24} className="mx-auto mb-2 text-slate-300 animate-spin" />
                       <div className="font-semibold text-slate-600">Loading payment transactions...</div>
                     </td>
                   </tr>
                 ) : paginatedList.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="py-12 text-center text-slate-400">
+                    <td colSpan="11" className="py-12 text-center text-slate-400">
                       <ArrowDownLeft size={28} className="mx-auto mb-2 text-slate-300" />
                       <div className="font-bold text-slate-600">No client payments match your filters.</div>
                       <div className="text-xs text-slate-400 mt-1">Click "+ Receive Client Payment" above to record an inflow.</div>
@@ -1110,7 +1114,7 @@ export default function Payments() {
                             <Eye size={14} />
                           </button>
                           {/* Edit */}
-                          <button
+                          <button style={can('payments:edit') ? undefined : { display: 'none' }}
                             title="Edit Payment"
                             onClick={() => handleOpenEdit(item)}
                             className="p-1 text-slate-400 hover:text-amber-600 transition-colors cursor-pointer"
@@ -1118,7 +1122,7 @@ export default function Payments() {
                             <Edit2 size={14} />
                           </button>
                           {/* Delete */}
-                          <button
+                          <button style={can('payments:delete') ? undefined : { display: 'none' }}
                             title="Delete Payment Record"
                             onClick={() => handleDeletePayment(item._id || item.id)}
                             className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
@@ -1127,6 +1131,7 @@ export default function Payments() {
                           </button>
                         </div>
                       </td>
+                      <td className="px-4 py-3"><PerformedBy record={item} entity="Payment" /></td>
                     </tr>
                   ))
                 )}
@@ -1150,19 +1155,20 @@ export default function Payments() {
                   <th className="py-3.5 px-4 text-right">Amount Paid</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-center">Actions</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="11" className="py-12 text-center text-slate-400">
+                    <td colSpan="12" className="py-12 text-center text-slate-400">
                       <Clock size={24} className="mx-auto mb-2 text-slate-300 animate-spin" />
                       <div className="font-semibold text-slate-600">Loading payment transactions...</div>
                     </td>
                   </tr>
                 ) : paginatedList.length === 0 ? (
                   <tr>
-                    <td colSpan="11" className="py-12 text-center text-slate-400">
+                    <td colSpan="12" className="py-12 text-center text-slate-400">
                       <ArrowUpRight size={28} className="mx-auto mb-2 text-slate-300" />
                       <div className="font-bold text-slate-600">No outgoing payments match your filters.</div>
                       <div className="text-xs text-slate-400 mt-1">Click "+ Pay Supplier / Vendor" above to record a disbursement.</div>
@@ -1221,7 +1227,7 @@ export default function Payments() {
                             <Eye size={14} />
                           </button>
                           {/* Edit */}
-                          <button
+                          <button style={can('payments:edit') ? undefined : { display: 'none' }}
                             title="Edit Payment"
                             onClick={() => handleOpenEdit(item)}
                             className="p-1 text-slate-400 hover:text-amber-600 transition-colors cursor-pointer"
@@ -1229,7 +1235,7 @@ export default function Payments() {
                             <Edit2 size={14} />
                           </button>
                           {/* Delete */}
-                          <button
+                          <button style={can('payments:delete') ? undefined : { display: 'none' }}
                             title="Delete Payment Record"
                             onClick={() => handleDeletePayment(item._id || item.id)}
                             className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
@@ -1238,6 +1244,7 @@ export default function Payments() {
                           </button>
                         </div>
                       </td>
+                      <td className="px-4 py-3"><PerformedBy record={item} entity="Payment" /></td>
                     </tr>
                   ))
                 )}
@@ -1260,19 +1267,20 @@ export default function Payments() {
                   <th className="py-3.5 px-4 text-right">Pending Balance</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-center">Action</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="10" className="py-12 text-center text-slate-400">
+                    <td colSpan="11" className="py-12 text-center text-slate-400">
                       <Clock size={24} className="mx-auto mb-2 text-slate-300 animate-spin" />
                       <div className="font-semibold text-slate-600">Loading pending expenses...</div>
                     </td>
                   </tr>
                 ) : paginatedList.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="py-12 text-center text-slate-400">
+                    <td colSpan="11" className="py-12 text-center text-slate-400">
                       <CheckCircle2 size={28} className="mx-auto mb-2 text-emerald-400" />
                       <div className="font-bold text-slate-700">All caught up! No pending payments.</div>
                       <div className="text-xs text-slate-400 mt-1">
@@ -1354,7 +1362,7 @@ export default function Payments() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <button
+                          <button style={can('payments:create') ? undefined : { display: 'none' }}
                             onClick={() => handleSettlePendingExpense(exp)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0072ff] hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                           >
@@ -1362,6 +1370,7 @@ export default function Payments() {
                             <span>Pay Now</span>
                           </button>
                         </td>
+                        <td className="px-4 py-3"><PerformedBy record={exp} entity="Expense" /></td>
                       </tr>
                     );
                   })

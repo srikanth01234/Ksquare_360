@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Warehouse,
@@ -35,6 +37,7 @@ export default function Godown({
   materials: externalMaterials,
   setMaterials: externalSetMaterials,
 }) {
+  const { can } = useAuth();
   const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' | 'movements'
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -47,6 +50,7 @@ export default function Godown({
   const [selectedMaterialForAction, setSelectedMaterialForAction] = useState(null);
 
   const handleOpenMaterialModal = (materialItem) => {
+    if (!can('godown:create')) return;
     setSelectedMaterialForAction(materialItem);
     setIsActionModalOpen(true);
   };
@@ -96,6 +100,8 @@ export default function Godown({
             consolidatedMap.set(parentName, {
               id: s.materialId || s.stockId,
               _id: s.materialId,
+              stockId: s.stockId,
+              performedBy: s.performedBy,
               code: s.code,
               name: parentName,
               category: fallbackInit?.category || s.category,
@@ -124,6 +130,8 @@ export default function Godown({
         if (moves.length > 0) {
           setRecentMovements(
             moves.map((m, idx) => ({
+              _id: m._id,
+              performedBy: m.performedBy,
               id: m._id ? `MOV-${m._id.slice(-4)}` : `MOV-${idx + 1}`,
               type: m.movementType || 'INWARD',
               materialName: getConsolidatedMaterialName(
@@ -250,179 +258,54 @@ export default function Godown({
     return filteredInventory.slice(start, start + itemsPerPage);
   }, [filteredInventory, currentPage, itemsPerPage]);
 
-  // Save Inward Stock (Updates Master Material Stock & Logs Movement)
   const handleSaveInward = async (inwardData) => {
-    const existing = rawMaterials.find(
-      (m) => m.name.toLowerCase() === inwardData.materialName.toLowerCase()
-    );
-
-    const addQty = Number(inwardData.quantity) || 0;
-    const unitPrice = Number(inwardData.unitPrice) || 0;
-
-    try {
-      let materialId = inwardData.materialId || existing?._id || existing?.id;
-      if (!materialId || String(materialId).startsWith('MAT-')) {
-        // Create material in master catalog first if not already saved in MongoDB
-        const newMatRes = await materialApi.create({
-          name: inwardData.materialName,
-          category: inwardData.category || 'General',
-          unit: inwardData.unit || 'Bags',
-          defaultPrice: unitPrice,
-        }).catch(() => null);
-        if (newMatRes?.data?._id) {
-          materialId = newMatRes.data._id;
-        }
-      }
-
-      if (materialId && !String(materialId).startsWith('MAT-')) {
-        await godownApi.recordInward({
-          materialId,
-          quantity: addQty,
-          unit: inwardData.unit,
-          unitPrice,
-          variantType: inwardData.variantType || '',
-          variantSize: inwardData.variantSize || '',
-          variantBrand: inwardData.variantBrand || '',
-          supplierName: inwardData.supplierName || 'Direct Vendor',
-          notes: inwardData.remarks || 'Stock received in godown',
-          date: inwardData.date,
-        });
-        await loadGodownData();
-        return;
-      }
-    } catch (err) {
-      console.warn('API godown inward fallback:', err.message);
-      if (err.status === 400) {
-        throw err;
-      }
-    }
-
-    // Fallback local update
-    const existingIndex = rawMaterials.findIndex(
-      (m) => m.name.toLowerCase() === inwardData.materialName.toLowerCase()
-    );
-
-    if (existingIndex >= 0) {
-      setRawMaterials((prev) => {
-        const updated = [...prev];
-        const existingItem = updated[existingIndex];
-        const currentQty = existingItem.availableQuantity ?? existingItem.stock ?? 0;
-        const newPurchased = (existingItem.totalPurchased || 0) + addQty;
-        const newAvailable = currentQty + addQty;
-
-        updated[existingIndex] = {
-          ...existingItem,
-          totalPurchased: newPurchased,
-          availableQuantity: newAvailable,
-          stock: newAvailable,
-        };
-        return updated;
+    const existing = rawMaterials.find(material => material.name.toLowerCase() === inwardData.materialName.toLowerCase());
+    let materialId = inwardData.materialId || existing?._id;
+    if (!materialId) {
+      const result = await materialApi.create({
+        name: inwardData.materialName,
+        category: inwardData.category || 'General',
+        unit: inwardData.unit || 'Bags',
+        defaultPrice: Number(inwardData.unitPrice) || 0,
       });
+      materialId = result.data._id;
     }
-
-    const newMovement = {
-      id: `MOV-${Date.now().toString().slice(-4)}`,
-      type: 'INWARD',
-      materialName: inwardData.materialName,
-      category: inwardData.category || 'General',
-      quantity: addQty,
-      unit: inwardData.unit || 'Units',
-      unitPrice,
-      totalAmount: addQty * unitPrice,
-      variantLabel: [inwardData.variantType, inwardData.variantSize, inwardData.variantBrand]
-        .filter(Boolean)
-        .join(' • '),
-      siteName: 'Main Yard Godown',
-      date: inwardData.date || new Date().toISOString().split('T')[0],
-      issuedTo: inwardData.supplierName || 'Godown Inward Desk',
-      remarks: inwardData.remarks || 'Stock added to warehouse',
-    };
-    setRecentMovements((prev) => [newMovement, ...prev]);
+    await godownApi.recordInward({
+      materialId,
+      quantity: Number(inwardData.quantity),
+      unit: inwardData.unit,
+      unitPrice: Number(inwardData.unitPrice),
+      variantType: inwardData.variantType || '',
+      variantSize: inwardData.variantSize || '',
+      variantBrand: inwardData.variantBrand || '',
+      supplierName: inwardData.supplierName || 'Direct Vendor',
+      notes: inwardData.remarks || 'Stock received in godown',
+      date: inwardData.date,
+    });
+    await loadGodownData();
   };
 
-  // Issue Stock to Site (Reduces Godown Stock & Logs Outward Movement)
   const handleIssueStock = async (issueData) => {
-    const existing = rawMaterials.find(
-      (m) => m.name.toLowerCase() === issueData.materialName.toLowerCase()
-    );
-
-    const issueQty = Number(issueData.quantity) || 0;
-    const unitPrice = Number(issueData.unitPrice) || 0;
-    const materialId = issueData.materialId || existing?._id || existing?.id;
-    const targetSite =
-      sites.find(
-        (s) =>
-          (issueData.siteId && s._id === issueData.siteId) ||
-          s.code === issueData.siteCode ||
-          s.name === issueData.siteName
-      ) || sites[0];
-
-    try {
-      if (materialId && !String(materialId).startsWith('MAT-') && targetSite?._id) {
-        await godownApi.recordOutward({
-          materialId,
-          siteId: targetSite._id,
-          quantity: issueQty,
-          unit: issueData.unit,
-          unitPrice,
-          variantType: issueData.variantType || '',
-          variantSize: issueData.variantSize || '',
-          variantBrand: issueData.variantBrand || '',
-          receivedBy: issueData.issuedTo || 'Site Incharge',
-          notes: issueData.remarks || `Dispatched to ${targetSite.name}`,
-          date: issueData.date,
-        });
-        await loadGodownData();
-        return;
-      }
-    } catch (err) {
-      console.warn('API godown outward fallback:', err.message);
-      if (err.status === 400) {
-        throw err;
-      }
+    const existing = rawMaterials.find(material => material.name.toLowerCase() === issueData.materialName.toLowerCase());
+    const targetSite = sites.find(site => site._id === issueData.siteId || site.code === issueData.siteCode)
+      || sites.find(site => site.name === issueData.siteName);
+    if (!targetSite?._id || !(issueData.materialId || existing?._id)) {
+      throw new Error('Select a saved material and a construction site.');
     }
-
-    // Fallback local update
-    const existingIndex = rawMaterials.findIndex(
-      (m) => m.name.toLowerCase() === issueData.materialName.toLowerCase()
-    );
-
-    if (existingIndex >= 0) {
-      setRawMaterials((prev) => {
-        const updated = [...prev];
-        const existingItem = updated[existingIndex];
-        const currentQty = existingItem.availableQuantity ?? existingItem.stock ?? 0;
-        const newIssued = (existingItem.totalIssued || 0) + issueQty;
-        const newAvailable = Math.max(0, currentQty - issueQty);
-
-        updated[existingIndex] = {
-          ...existingItem,
-          totalIssued: newIssued,
-          availableQuantity: newAvailable,
-          stock: newAvailable,
-        };
-        return updated;
-      });
-    }
-
-    const newMovement = {
-      id: `MOV-${Date.now().toString().slice(-4)}`,
-      type: 'OUTWARD',
-      materialName: issueData.materialName,
-      category: issueData.category || 'General',
-      quantity: issueQty,
-      unit: issueData.unit || 'Units',
-      unitPrice,
-      totalAmount: issueQty * unitPrice,
-      variantLabel: [issueData.variantType, issueData.variantSize, issueData.variantBrand]
-        .filter(Boolean)
-        .join(' • '),
-      siteName: issueData.siteName || issueData.projectLabel || 'Site',
-      date: issueData.date || new Date().toISOString().split('T')[0],
-      issuedTo: issueData.issuedTo || 'Site Incharge',
-      remarks: issueData.remarks || 'Dispatched to project',
-    };
-    setRecentMovements((prev) => [newMovement, ...prev]);
+    await godownApi.recordOutward({
+      materialId: issueData.materialId || existing._id,
+      siteId: targetSite._id,
+      quantity: Number(issueData.quantity),
+      unit: issueData.unit,
+      unitPrice: Number(issueData.unitPrice),
+      variantType: issueData.variantType || '',
+      variantSize: issueData.variantSize || '',
+      variantBrand: issueData.variantBrand || '',
+      receivedBy: issueData.issuedTo || 'Site Incharge',
+      notes: issueData.remarks || 'Dispatched to ' + targetSite.name,
+      date: issueData.date,
+    });
+    await loadGodownData();
   };
 
   // Render individual card: Two equal square sections (Left: Image, Right: Name, Stock & Unit)
@@ -434,8 +317,8 @@ export default function Godown({
     return (
       <div
         key={item.id}
-        role="button"
-        tabIndex={0}
+        role={can('godown:create') ? 'button' : undefined}
+        tabIndex={can('godown:create') ? 0 : undefined}
         onClick={() => handleOpenMaterialModal(item)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -797,12 +680,13 @@ export default function Godown({
                     <th className="py-3.5 px-4 text-right">Current Stock</th>
                     <th className="py-3.5 px-4 text-center">Status</th>
                     <th className="py-3.5 px-4 text-center">Quick Actions</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredInventory.length === 0 ? (
                     <tr>
-                      <td colSpan="6" className="py-12 text-center text-slate-400">
+                      <td colSpan="7" className="py-12 text-center text-slate-400">
                         <Package size={32} className="mx-auto mb-2 text-slate-300" />
                         <div className="font-bold text-slate-700 text-sm">
                           No materials found
@@ -907,7 +791,7 @@ export default function Godown({
 
                           {/* Quick Actions */}
                           <td className="py-3.5 px-4 text-center">
-                            <button
+                            <button style={can('godown:create') ? undefined : { display: 'none' }}
                               type="button"
                               onClick={() => handleOpenMaterialModal(item)}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 transition-colors text-xs font-bold cursor-pointer"
@@ -916,6 +800,7 @@ export default function Godown({
                               <span>Inward / Outward</span>
                             </button>
                           </td>
+                          <td className="px-4 py-3"><PerformedBy record={{ _id: item.stockId, name: item.name, performedBy: item.performedBy }} entity="GodownStock" /></td>
                         </tr>
                       );
                     })
@@ -1004,12 +889,13 @@ export default function Godown({
                   <th className="py-3.5 px-4">Date</th>
                   <th className="py-3.5 px-4">Handled By</th>
                   <th className="py-3.5 px-4">Remarks</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {recentMovements.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="py-12 text-center text-slate-400">
+                    <td colSpan="11" className="py-12 text-center text-slate-400">
                       <History size={32} className="mx-auto mb-2 text-slate-300" />
                       <div className="font-bold text-slate-700 text-sm">
                         No stock movements recorded yet
@@ -1074,6 +960,7 @@ export default function Godown({
                     <td className="py-3.5 px-4 text-slate-500 italic max-w-xs truncate">
                       {mov.remarks}
                     </td>
+                    <td className="px-4 py-3"><PerformedBy record={mov} entity="StockMovement" /></td>
                   </tr>
                 )))}
               </tbody>

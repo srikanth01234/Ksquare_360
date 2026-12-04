@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const Invoice = require('../models/Invoice');
 const Site = require('../models/Site');
 
@@ -267,3 +268,6 @@ exports.deleteInvoice = async (req, res, next) => {
   }
 };
 
+for (const name of ['createInvoice', 'updateInvoice', 'deleteInvoice']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

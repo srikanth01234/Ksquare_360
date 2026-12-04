@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://ksquare-360.onrender.com/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://ksquare-360.onrender.com/uploads/:path*" }
+  ]
+}

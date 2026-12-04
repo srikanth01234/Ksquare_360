@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const getSiteProgress = require('../utils/siteProgress');
 const DailyUpdate = require('../models/DailyUpdate');
 const Site = require('../models/Site');
@@ -112,8 +113,8 @@ exports.createDailyUpdate = async (req, res, next) => {
       });
     } else if (req.body.photos) {
       if (Array.isArray(req.body.photos)) {
-        photos.push(...req.body.photos);
-      } else if (typeof req.body.photos === 'string') {
+        photos.push(...req.body.photos.filter(photo => typeof photo === 'string' && !photo.startsWith('/uploads/')));
+      } else if (typeof req.body.photos === 'string' && !req.body.photos.startsWith('/uploads/')) {
         photos.push(req.body.photos);
       }
     }
@@ -167,3 +168,6 @@ exports.deleteDailyUpdate = async (req, res, next) => {
   }
 };
 
+for (const name of ['createDailyUpdate', 'deleteDailyUpdate']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

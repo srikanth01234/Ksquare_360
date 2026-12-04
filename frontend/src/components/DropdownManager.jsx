@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import React, { useState, useMemo } from 'react';
 import {
   Warehouse,
@@ -44,6 +45,7 @@ const COLOR_STYLES = {
 };
 
 export default function DropdownManager() {
+  const { can } = useAuth();
   const {
     dropdowns,
     loading,
@@ -332,6 +334,7 @@ export default function DropdownManager() {
               </div>
 
               <button
+                style={can('dropdowns:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsCreatingField((prev) => !prev)}
                 className="flex items-center gap-1.5 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-4 py-2 text-xs font-bold shadow-sm cursor-pointer transition-colors"
               >
@@ -448,6 +451,7 @@ export default function DropdownManager() {
 
                     {config.isCustom ? (
                       <button
+                        style={can('dropdowns:delete') ? undefined : { display: 'none' }}
                         onClick={() => handleDeleteCustomField(config)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
                         title="Delete custom dropdown"

@@ -75,5 +75,7 @@ employeeSchema.virtual('initials').get(function () {
 employeeSchema.set('toJSON', { virtuals: true });
 employeeSchema.set('toObject', { virtuals: true });
 
+require('../auth/recordPolicy')(employeeSchema, { entity: 'Employee' });
+
 module.exports = mongoose.model('Employee', employeeSchema);
 

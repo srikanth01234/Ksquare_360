@@ -1,3 +1,4 @@
+const context = require('../auth/requestContext');
 const mongoose = require('mongoose');
 
 // Bind every model operation in these handlers to the transaction's session.
@@ -7,6 +8,8 @@ module.exports = function transactionalWrite(handler) {
   return async (req, res, next) => {
     try {
       const result = await mongoose.connection.transaction(async () => {
+        const store = context.getStore();
+        if (store) store.history.clear();
         const response = { status: 200, body: undefined };
         await handler(req, {
           status(code) {

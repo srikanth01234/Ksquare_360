@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   CalendarCheck,
@@ -32,6 +34,7 @@ import { buildDailyUpdatePayload } from '../utils/dailyUpdatePayload';
 import { buildExpensePayload } from '../utils/expensePayload';
 
 export default function DailyUpdates({ onExpenseAdded = () => {} }) {
+  const { can } = useAuth();
   // Navigation: null = All Sites Cards View; object = Dedicated Site Daily Updates Detail View
   const [activeSite, setActiveSite] = useState(null);
 
@@ -408,7 +411,7 @@ export default function DailyUpdates({ onExpenseAdded = () => {} }) {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto justify-end">
-              <button
+              <button style={can('dailyUpdates:create') ? undefined : { display: 'none' }}
                 type="button"
                 onClick={() => setIsUpdateModalOpen(true)}
                 className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
@@ -416,7 +419,7 @@ export default function DailyUpdates({ onExpenseAdded = () => {} }) {
                 <CalendarCheck size={16} />
                 Log Update
               </button>
-              <button
+              <button style={can('expenses:create') ? undefined : { display: 'none' }}
                 onClick={() => setIsExpenseModalOpen(true)}
                 className="flex items-center gap-2 bg-[#008744] hover:bg-[#00743a] text-white rounded-xl px-5 py-2.5 text-xs font-bold shadow-md shadow-emerald-800/20 transition-all cursor-pointer whitespace-nowrap"
               >
@@ -554,12 +557,13 @@ export default function DailyUpdates({ onExpenseAdded = () => {} }) {
                     <th className="py-3.5 px-4 text-center">Labour / Material</th>
                     <th className="py-3.5 px-4 text-center">Status</th>
                     <th className="py-3.5 px-4 text-center">Action</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {siteActivities.length === 0 ? (
                     <tr>
-                      <td colSpan="7" className="py-12 text-center text-slate-400">
+                      <td colSpan="8" className="py-12 text-center text-slate-400">
                         <CalendarCheck size={32} className="mx-auto mb-2 text-slate-300" />
                         <div className="font-bold text-slate-700 text-sm">
                           No daily updates recorded for {activeSite.name} yet.
@@ -646,7 +650,7 @@ export default function DailyUpdates({ onExpenseAdded = () => {} }) {
 
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1">
-                            <button
+                            <button style={can('dailyUpdates:delete') ? undefined : { display: 'none' }}
                               onClick={() => handleDeleteUpdate(item.id)}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               title="Delete record"
@@ -655,6 +659,7 @@ export default function DailyUpdates({ onExpenseAdded = () => {} }) {
                             </button>
                           </div>
                         </td>
+                        <td className="px-4 py-3"><PerformedBy record={item} entity="DailyUpdate" /></td>
                       </tr>
                     ))
                   )}

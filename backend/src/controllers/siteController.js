@@ -1,3 +1,5 @@
+const { can } = require('../auth/permissions');
+const transactionalWrite = require('../utils/transactionalWrite');
 const getSiteProgress = require('../utils/siteProgress');
 const { isAdditionalWork, money, CLEARED_PAYMENT_STATUSES } = require('../utils/expenseSync');
 const Site = require('../models/Site');
@@ -10,9 +12,11 @@ const { generateSiteCode } = require('../utils/codeGenerator');
 /**
  * Helper to compute unified financial metrics for a site
  */
-async function computeSiteFinancials(siteId, projectBudget = 0) {
+async function computeSiteFinancials(siteId, projectBudget = 0, user) {
+  const expenseAccess = !user || can(user, 'expenses:view');
+  const paymentAccess = !user || can(user, 'payments:view');
   // 1. Aggregate Site Expenses by Category
-  const expenses = await Expense.find({ site: siteId });
+  const expenses = expenseAccess ? await Expense.find({ site: siteId }) : [];
 
   let materialsExpense = 0;
   let labourExpense = 0;
@@ -50,11 +54,11 @@ async function computeSiteFinancials(siteId, projectBudget = 0) {
   const totalExpenses = money(normalContractExpenses + additionalWorkExpense);
 
   // 2. Aggregate Client Payments (FlowType = RECEIVED)
-  const clientPayments = await Payment.find({
+  const clientPayments = paymentAccess ? await Payment.find({
     site: siteId,
     flowType: 'RECEIVED',
     status: { $in: CLEARED_PAYMENT_STATUSES },
-  });
+  }) : [];
 
   const clientPaid = money(clientPayments.reduce((sum, p) => sum + (p.amount || 0), 0));
 
@@ -83,7 +87,7 @@ async function computeSiteFinancials(siteId, projectBudget = 0) {
     totalExpenses,
     clientPaid,
     excessAmount,
-    clientPending,
+    clientPending: paymentAccess ? clientPending : 0,
     projectBudget,
     cashSpentPct,
     excessPct,
@@ -121,7 +125,7 @@ exports.getSites = async (req, res, next) => {
     // Compute financial summaries for each site card
     const enrichedSites = await Promise.all(
       sites.map(async (s) => {
-        const financials = await computeSiteFinancials(s._id, s.projectBudget);
+        const financials = await computeSiteFinancials(s._id, s.projectBudget, req.user);
         return {
           ...s.toObject(),
           progress: await getSiteProgress(s),
@@ -170,22 +174,22 @@ exports.getSiteById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Site not found' });
     }
 
-    const financials = await computeSiteFinancials(site._id, site.projectBudget);
+    const financials = await computeSiteFinancials(site._id, site.projectBudget, req.user);
 
     // Fetch recent 5 expenses for the site
-    const recentExpenses = await Expense.find({ site: site._id })
-      .sort({ date: -1, createdAt: -1 })
-      .limit(5);
+    const recentExpenses = !req.user || can(req.user, 'expenses:view')
+      ? await Expense.find({ site: site._id }).sort({ date: -1, createdAt: -1 }).limit(5)
+      : [];
 
     // Fetch recent client payments
-    const recentPayments = await Payment.find({ site: site._id })
-      .sort({ date: -1, createdAt: -1 })
-      .limit(5);
+    const recentPayments = !req.user || can(req.user, 'payments:view')
+      ? await Payment.find({ site: site._id }).sort({ date: -1, createdAt: -1 }).limit(5)
+      : [];
 
     // Fetch recent daily updates/activities
-    const recentUpdates = await DailyUpdate.find({ site: site._id })
-      .sort({ date: -1, createdAt: -1 })
-      .limit(5);
+    const recentUpdates = !req.user || can(req.user, 'dailyUpdates:view')
+      ? await DailyUpdate.find({ site: site._id }).sort({ date: -1, createdAt: -1 }).limit(5)
+      : [];
 
     const recentActivities = recentUpdates.map((u) => ({
       id: u._id,
@@ -275,7 +279,7 @@ exports.createSite = async (req, res, next) => {
       await Client.findByIdAndUpdate(resolvedClientId, { $inc: { projectsCount: 1 } });
     }
 
-    const financials = await computeSiteFinancials(newSite._id, newSite.projectBudget);
+    const financials = await computeSiteFinancials(newSite._id, newSite.projectBudget, req.user);
 
     res.status(201).json({
       success: true,
@@ -317,7 +321,7 @@ exports.updateSite = async (req, res, next) => {
 
     await site.save();
 
-    const financials = await computeSiteFinancials(site._id, site.projectBudget);
+    const financials = await computeSiteFinancials(site._id, site.projectBudget, req.user);
 
     res.status(200).json({
       success: true,
@@ -365,3 +369,6 @@ exports.deleteSite = async (req, res, next) => {
   }
 };
 
+for (const name of ['createSite', 'updateSite', 'deleteSite']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

@@ -1,3 +1,5 @@
+import { useAuth } from '../context/AuthContext';
+import PerformedBy from '../components/PerformedBy';
 import React, { useState, useEffect } from 'react';
 import {
   Wallet,
@@ -40,6 +42,7 @@ import { getAllPages, expenseApi, siteApi, paymentApi } from '../services/api';
 import { buildExpensePayload } from '../utils/expensePayload';
 
 export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
+  const { can } = useAuth();
   const [activeTab, setActiveTab] = useState('All Expenses');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSite, setSelectedSite] = useState('All Sites');
@@ -668,12 +671,13 @@ export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4 text-center">Payment Status</th>
                   <th className="py-3 px-4 text-center">Actions</th>
+                  <th scope="col" className="px-4 py-3 whitespace-nowrap">Performed By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedExpenses.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="py-12 text-center text-slate-400">
+                    <td colSpan="10" className="py-12 text-center text-slate-400">
                       <Wallet className="w-10 h-10 mx-auto mb-2 text-slate-300 opacity-60" />
                       <p className="font-bold text-slate-700 text-sm">No site expenses recorded</p>
                       <p className="text-xs text-slate-400 mt-0.5">Click "+ Add Expense" to log your first material, labour or rental cost.</p>
@@ -765,7 +769,7 @@ export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
                         <td className="py-3.5 px-4">
                           <div className="flex items-center justify-center gap-1.5">
                             {exp.paymentStatus !== 'Paid' && (
-                              <button
+                              <button style={can('payments:create') ? undefined : { display: 'none' }}
                                 title="Record payment for this bill"
                                 onClick={() => handleOpenPayModal(exp)}
                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-bold transition-all cursor-pointer shadow-2xs"
@@ -781,14 +785,14 @@ export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
                             >
                               <Eye size={13} />
                             </button>
-                            <button
+                            <button style={can('expenses:edit') ? undefined : { display: 'none' }}
                               title="Edit Expense"
                               onClick={() => handleOpenEdit(exp)}
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/50 transition-colors cursor-pointer"
                             >
                               <Edit2 size={13} />
                             </button>
-                            <button
+                            <button style={can('expenses:delete') ? undefined : { display: 'none' }}
                               title="Delete Expense"
                               onClick={() => handleDeleteExpense(exp._id || exp.id)}
                               className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"
@@ -797,6 +801,7 @@ export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
                             </button>
                           </div>
                         </td>
+                        <td className="px-4 py-3"><PerformedBy record={exp} entity="Expense" /></td>
                       </tr>
                     );
                   })
@@ -864,14 +869,14 @@ export default function SiteExpenses({ onSelectSiteExpense = () => {} }) {
                         >
                           <Eye size={13} />
                         </button>
-                        <button
+                        <button style={can('expenses:edit') ? undefined : { display: 'none' }}
                           title="Edit Expense"
                           onClick={() => handleOpenEdit(exp)}
                           className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50/50 transition-colors cursor-pointer"
                         >
                           <Edit2 size={13} />
                         </button>
-                        <button
+                        <button style={can('expenses:delete') ? undefined : { display: 'none' }}
                           title="Delete Expense"
                           onClick={() => handleDeleteExpense(exp._id || exp.id)}
                           className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors cursor-pointer"

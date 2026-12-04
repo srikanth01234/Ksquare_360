@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -19,7 +21,10 @@ import {
 export default function Sidebar({
   activeNav = 'Dashboard',
   setActiveNav = () => {},
+  allowed = () => true,
 }) {
+  const { logout } = useAuth();
+  const [signOutError, setSignOutError] = useState('');
   // Navigation Modules Grouped in Pairs based on client handwritten blueprint
   const menuGroups = [
     {
@@ -57,7 +62,7 @@ export default function Sidebar({
         { id: 'Completed Sites', label: 'Completed Sites', icon: CheckCircle2 },
       ],
     },
-  ];
+  ].map(group => ({ ...group, items: group.items.filter(item => allowed(item.id)) })).filter(group => group.items.length);
 
   return (
     <aside className="w-[260px] min-h-screen bg-[#030f27] text-white flex flex-col flex-shrink-0 relative overflow-hidden select-none shadow-2xl">
@@ -199,11 +204,12 @@ export default function Sidebar({
           </div>
         </div>
 
+        {signOutError && <p role="alert" className="text-xs text-rose-300">{signOutError}</p>}
         {/* Logout Button */}
         <button
           onClick={() => {
             if (window.confirm('Are you sure you want to log out?')) {
-              window.location.reload();
+              logout().catch(error => setSignOutError(error.message));
             }
           }}
           className="w-full flex items-center justify-center gap-2 py-1.5 px-4 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 font-bold text-xs transition-all cursor-pointer"

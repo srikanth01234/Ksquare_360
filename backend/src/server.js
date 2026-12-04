@@ -1,57 +1,56 @@
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
-const path = require('path');
 const dotenv = require('dotenv');
 
 // Load environment variables
 dotenv.config();
 
 const connectDB = require('./config/db');
+const { initializeAccess } = require('./auth/bootstrap');
+const { secret, authenticate, requireWorkspace, authorize, guardOrigin } = require('./auth/session');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB
-connectDB();
-
-// Middleware
-const corsOrigin = process.env.CORS_ORIGIN;
-app.use(
-  cors({
-    origin: corsOrigin
-      ? corsOrigin.includes(',')
-        ? corsOrigin.split(',').map((o) => o.trim())
-        : corsOrigin === '*'
-        ? '*'
-        : corsOrigin
-      : ['http://localhost:5173', 'http://localhost:3000'],
-    credentials: true,
-  })
-);
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',').map(origin => origin.trim()).filter(Boolean);
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(guardOrigin(allowedOrigins));
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-// Serve uploaded files statically
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/uploads', authenticate, requireWorkspace, require('./routes/attachmentRoutes'));
+app.use('/api/settings', require('./routes/accountRoutes'));
+app.use('/api/activity', authenticate, requireWorkspace, require('./routes/auditRoutes'));
 
-// Routes Mount
-app.use('/api/master/materials', require('./routes/materialRoutes'));
-app.use('/api/master/clients', require('./routes/clientRoutes'));
-app.use('/api/master/employees', require('./routes/employeeRoutes'));
-app.use('/api/godown', require('./routes/godownRoutes'));
-app.use('/api/sites', require('./routes/siteRoutes'));
-app.use('/api/expenses', require('./routes/expenseRoutes'));
-app.use('/api/payments', require('./routes/paymentRoutes'));
-app.use('/api/labour', require('./routes/labourRoutes'));
-app.use('/api/daily-updates', require('./routes/dailyUpdateRoutes'));
-app.use('/api/invoices', require('./routes/invoiceRoutes'));
-app.use('/api/reports', require('./routes/reportRoutes'));
-app.use('/api/settings/dropdowns', require('./routes/dropdownRoutes'));
+const modules = [
+  ['master/materials', 'materials', 'materialRoutes'],
+  ['master/clients', 'clients', 'clientRoutes'],
+  ['master/employees', 'employees', 'employeeRoutes'],
+  ['godown', 'godown', 'godownRoutes'],
+  ['sites', 'sites', 'siteRoutes'],
+  ['expenses', 'expenses', 'expenseRoutes'],
+  ['payments', 'payments', 'paymentRoutes'],
+  ['labour', 'labour', 'labourRoutes'],
+  ['daily-updates', 'dailyUpdates', 'dailyUpdateRoutes'],
+  ['invoices', 'invoices', 'invoiceRoutes'],
+  ['reports', 'reports', 'reportRoutes'],
+  ['settings/dropdowns', 'dropdowns', 'dropdownRoutes']
+];
+for (const [mount, permission, router] of modules) {
+  const overrides = permission === 'dropdowns' ? { POST: req => req.path.endsWith('/reset') ? 'edit' : 'create' } : {};
+  app.use('/api/' + mount, authenticate, requireWorkspace, authorize(permission, overrides), require('./routes/' + router));
+}
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
@@ -79,17 +78,27 @@ app.use((req, res, next) => {
 
 // Centralized Error Handling Middleware
 app.use((err, req, res, next) => {
-  console.error('Unhandled Server Error:', err);
-  res.status(err.status || 500).json({
+  const validation = ['ValidationError', 'CastError', 'MulterError'].includes(err.name);
+  const status = err.status || (err.code === 11000 ? 409 : validation ? 400 : 500);
+  if (status >= 500) console.error('Unhandled Server Error:', err.message);
+  res.status(status).json({
     success: false,
-    message: err.message || 'Internal Server Error',
-    error: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+    message: status >= 500 ? 'Internal Server Error' : err.code === 11000 ? 'This record already exists.' : err.message,
   });
 });
 
-// Start Server
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT} [Mode: ${process.env.NODE_ENV || 'development'}]`);
-  console.log(`🔗 Health check available at: http://localhost:${PORT}/api/health`);
-});
+async function start() {
+  secret();
+  await connectDB();
+  await initializeAccess();
+  app.listen(PORT, () => console.log('Ksquare API listening on port ' + PORT));
+}
 
+if (require.main === module) {
+  start().catch(error => {
+    console.error(error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = app;

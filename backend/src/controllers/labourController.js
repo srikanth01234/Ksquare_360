@@ -1,3 +1,4 @@
+const transactionalWrite = require('../utils/transactionalWrite');
 const Labour = require('../models/Labour');
 const LabourAttendance = require('../models/LabourAttendance');
 const Site = require('../models/Site');
@@ -126,7 +127,7 @@ exports.createLabour = async (req, res, next) => {
     let photoUrl = '';
     if (req.file) {
       photoUrl = `/uploads/receipts/${req.file.filename}`;
-    } else if (req.body.photoUrl) {
+    } else if (typeof req.body.photoUrl === 'string' && !req.body.photoUrl.startsWith('/uploads/')) {
       photoUrl = req.body.photoUrl;
     }
 
@@ -380,4 +381,6 @@ exports.deleteLabour = async (req, res, next) => {
   }
 };
 
-
+for (const name of ['createLabour', 'updateLabour', 'recordAttendance', 'deleteLabour']) {
+  exports[name] = transactionalWrite(exports[name]);
+}

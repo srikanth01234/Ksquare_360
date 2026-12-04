@@ -29,5 +29,7 @@ const godownStockSchema = new mongoose.Schema(
   }
 );
 
+require('../auth/recordPolicy')(godownStockSchema, { entity: 'GodownStock' });
+
 module.exports = mongoose.model('GodownStock', godownStockSchema);
 
