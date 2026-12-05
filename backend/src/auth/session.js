@@ -31,15 +31,19 @@ async function issueSession(user, res) {
     algorithm: 'HS256', issuer, audience, subject: String(user._id), jwtid: String(session._id), expiresIn: lifetime,
   });
   res.cookie(cookieName, token, { ...cookieOptions(), maxAge: lifetime * 1000 });
+  return token;
 }
 
 const authenticate = asyncRoute(async (req, res, next) => {
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   const cookie = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='));
-  if (!cookie) throw httpError(401, 'Sign in to continue.');
+  const rawToken = bearerToken || (cookie ? cookie.slice(cookieName.length + 1) : '');
+  if (!rawToken) throw httpError(401, 'Sign in to continue.');
   let claims;
   const signingKey = secret();
   try {
-    claims = jwt.verify(cookie.slice(cookieName.length + 1), signingKey, { algorithms: ['HS256'], issuer, audience });
+    claims = jwt.verify(rawToken, signingKey, { algorithms: ['HS256'], issuer, audience });
   } catch {
     throw httpError(401, 'Your session has expired. Sign in again.');
   }
@@ -67,9 +71,12 @@ function authorize(module, overrides = {}) {
 }
 
 function guardOrigin(allowed) {
+  const isAllowed = typeof allowed === 'function'
+    ? allowed
+    : (origin) => Array.isArray(allowed) && allowed.includes(origin);
   return (req, res, next) => {
     const origin = req.get('origin');
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && !allowed.includes(origin)) {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && !isAllowed(origin)) {
       return next(httpError(403, 'This request origin is not allowed.'));
     }
     return next();

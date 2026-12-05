@@ -10,6 +10,24 @@ async function initializeAccess() {
   await Promise.all([Role.init(), User.init(), UserAdminLock.init()]);
   await Role.seedDefaults();
   await UserAdminLock.updateOne({ _id: 'account-changes' }, { $setOnInsert: { revision: 0 } }, { upsert: true });
+
+  // Ensure a default Admin account exists so login works out of the box
+  const adminRole = await Role.findOne({ key: 'admin' });
+  if (adminRole && !(await User.exists({ active: true, role: adminRole._id }))) {
+    const defaultEmail = normalizeEmail(process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@ksquare.com');
+    const defaultName = (process.env.BOOTSTRAP_ADMIN_NAME || 'Admin').trim();
+    const defaultPass = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'admin123';
+    const passwordHash = await hashPassword(defaultPass);
+    await User.create({
+      name: defaultName,
+      username: 'admin',
+      email: defaultEmail,
+      designation: 'Admin',
+      passwordHash,
+      role: adminRole._id,
+      mustChangePassword: false,
+    });
+  }
 }
 
 async function bootstrapAdmin({ name, email, password }) {

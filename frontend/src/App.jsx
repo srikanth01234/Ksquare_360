@@ -34,7 +34,6 @@ function AuthGate() {
     <p role="alert">{connectionError}</p><button onClick={() => refresh()} className="rounded-lg bg-emerald-700 p-2 text-white">Try again</button>
   </div>;
   if (!user) return <Login key="sign-in" />;
-  if (user.mustChangePassword) return <Login key="temporary-password" changeRequired />;
   const accessKey = [user._id, user.role.key, user.role.scope, ...user.role.permissions, ...user.sites].join(':');
   return <Workspace key={accessKey} />;
 }

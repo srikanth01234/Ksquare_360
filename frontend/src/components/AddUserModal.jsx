@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { accountsApi } from '../services/api';
+import { useDropdowns } from '../context/DropdownContext';
 import UserAvatar from './UserAvatar';
 
 const input = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
@@ -27,6 +28,16 @@ export async function prepareProfilePhoto(file) {
 }
 
 export default function AccountForm({ account, roles, sites, onClose, onSaved }) {
+  const { getOptions } = useDropdowns();
+  const designationOptions = getOptions('masterData.employeeDesignations', [
+    'Admin',
+    'Manager',
+    'Site Engineer',
+    'Developer',
+    'Project Manager',
+    'Site Supervisor',
+    'Quantity Surveyor',
+  ]);
   const [saved, setSaved] = useState(account);
   const [roleId, setRoleId] = useState(account?.role?._id || roles.find(role => role.key === 'site-staff')?._id || '');
   const [error, setError] = useState('');
@@ -41,8 +52,14 @@ export default function AccountForm({ account, roles, sites, onClose, onSaved })
       const file = fields.get('photo');
       const photo = file?.size ? await prepareProfilePhoto(file) : null;
       const payload = {
-        name: fields.get('name'), email: fields.get('email'), roleId,
-        siteIds: fields.getAll('siteIds'), active: !saved || fields.get('active') === 'true',
+        name: fields.get('name'),
+        username: fields.get('username'),
+        email: fields.get('email'),
+        phone: fields.get('phone'),
+        designation: fields.get('designation'),
+        roleId,
+        siteIds: fields.getAll('siteIds'),
+        active: !saved || fields.get('active') === 'true',
       };
       if (!saved) payload.password = fields.get('password');
       const result = await accountsApi.saveUser(saved?._id, payload);
@@ -60,9 +77,23 @@ export default function AccountForm({ account, roles, sites, onClose, onSaved })
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
     <form onSubmit={submit} role="dialog" aria-modal="true" aria-label={account ? 'Edit user' : 'Add user'} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-auto rounded-2xl bg-white p-6 shadow-lg">
       <div className="flex items-center gap-3"><UserAvatar name={account?.name} photoUrl={account?.photoUrl} size="lg" /><h2 className="text-xl font-bold">{saved ? 'Edit user' : 'Add user'}</h2></div>
-      <label className="block text-sm font-semibold">Full name<input autoFocus name="name" defaultValue={account?.name} className={input} maxLength={100} required /></label>
-      <label className="block text-sm font-semibold">Email<input name="email" defaultValue={account?.email} type="email" className={input} required /></label>
-      {!saved && <label className="block text-sm font-semibold">Temporary password<input name="password" type="password" className={input} autoComplete="new-password" minLength={12} required /></label>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold">Full name<input autoFocus name="name" defaultValue={account?.name} className={input} maxLength={100} required /></label>
+        <label className="block text-sm font-semibold">Username<input name="username" defaultValue={account?.username} placeholder="e.g. manoj" className={input} maxLength={50} /></label>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold">Email<input name="email" defaultValue={account?.email} type="email" className={input} required /></label>
+        <label className="block text-sm font-semibold">Phone<input name="phone" defaultValue={account?.phone} placeholder="+91 98765 43210" className={input} maxLength={30} /></label>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block text-sm font-semibold">Employee Type / Designation
+          <select name="designation" defaultValue={account?.designation || ''} className={input}>
+            <option value="">Select type (optional)</option>
+            {designationOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
+        {!saved && <label className="block text-sm font-semibold">Password<input name="password" type="password" className={input} autoComplete="new-password" minLength={6} required /></label>}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold">Role<select value={roleId} onChange={event => setRoleId(event.target.value)} className={input} required>
           <option value="">Select role</option>{roles.map(role => <option key={role._id} value={role._id}>{role.name}</option>)}

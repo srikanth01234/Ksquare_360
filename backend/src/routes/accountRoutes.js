@@ -46,8 +46,11 @@ async function getAssignment(body) {
 function getIdentity(body) {
   const email = normalizeEmail(body.email);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase().replace(/\s+/g, '') : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 30) : '';
+  const designation = typeof body.designation === 'string' ? body.designation.trim().slice(0, 80) : '';
   if (!name || name.length > 100 || !validEmail(email)) throw httpError(400, 'Enter a valid name and email.');
-  return { name, email };
+  return { name, email, ...(username ? { username } : {}), phone, designation };
 }
 
 router.use((req, res, next) => {
@@ -73,7 +76,7 @@ router.post('/users', adminOnly, transactionalWrite(async (req, res) => {
   const identity = getIdentity(req.body);
   const { role, sites } = await getAssignment(req.body);
   const passwordHash = await hashPassword(req.body.password);
-  const user = await User.create({ ...identity, role: role._id, sites, passwordHash });
+  const user = await User.create({ ...identity, role: role._id, sites, passwordHash, mustChangePassword: false });
   user.role = role;
   res.status(201).json({ success: true, data: userData(user) });
 }));
@@ -100,7 +103,7 @@ router.put('/users/:id', adminOnly, transactionalWrite(async (req, res) => {
 router.post('/users/:id/reset-password', adminOnly, transactionalWrite(async (req, res) => {
   const user = await getUser(req.params.id);
   user.passwordHash = await hashPassword(req.body.password);
-  user.mustChangePassword = true;
+  user.mustChangePassword = false;
   user.sessionVersion += 1;
   user.increment();
   await user.save();

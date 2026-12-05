@@ -21,7 +21,10 @@ import { useDropdowns } from '../context/DropdownContext';
 export default function AddEmployeeModal({ isOpen, onClose, onSaveEmployee }) {
   const { getOptions } = useDropdowns();
   const designationOptions = getOptions('masterData.employeeDesignations', [
+    'Admin',
+    'Manager',
     'Site Engineer',
+    'Developer',
     'Project Manager',
     'Site Supervisor',
     'Quantity Surveyor',

@@ -1,7 +1,7 @@
 function userData(user) {
-  const { _id, name, email, active, sites, role, photoType, mustChangePassword, updatedAt } = user;
+  const { _id, name, username, email, phone, designation, bio, active, sites, role, photoType, mustChangePassword, updatedAt } = user;
   return {
-    _id, name, email, active, sites, mustChangePassword,
+    _id, name, username: username || '', email, phone: phone || '', designation: designation || '', bio: bio || '', active, sites, mustChangePassword,
     role: role && { _id: role._id, key: role.key, name: role.name, scope: role.scope, permissions: role.permissions },
     photoUrl: photoType ? '/api/auth/avatars/' + _id + '?v=' + updatedAt?.getTime() : '',
   };

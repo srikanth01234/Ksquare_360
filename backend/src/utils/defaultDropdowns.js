@@ -377,8 +377,16 @@ const DEFAULT_DROPDOWNS = [
     key: 'masterData.employeeDesignations',
     module: 'Master Data',
     subGroup: 'Employees',
-    label: 'Employee Designations',
-    options: ['Site Engineer', 'Project Manager', 'Site Supervisor', 'Quantity Surveyor'],
+    label: 'Employee Designations / Types',
+    options: [
+      'Admin',
+      'Manager',
+      'Site Engineer',
+      'Developer',
+      'Project Manager',
+      'Site Supervisor',
+      'Quantity Surveyor',
+    ],
   },
   {
     key: 'masterData.employeeDepartments',

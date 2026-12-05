@@ -29,7 +29,10 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    function expired() { setUser(null); }
+    function expired() {
+      localStorage.removeItem('ksquare_token');
+      setUser(null);
+    }
     function checkCurrentAccess() { refresh(false); }
     window.addEventListener('ksquare:session-ended', expired);
     window.addEventListener('focus', checkCurrentAccess);
@@ -45,18 +48,25 @@ export function AuthProvider({ children }) {
 
   async function login(credentials) {
     const response = await authApi.login(credentials);
+    if (response?.token) {
+      localStorage.setItem('ksquare_token', response.token);
+    }
     setUser(response.data);
   }
 
   async function logout() {
     try { await authApi.logout(); }
     catch (error) { if (error.status !== 401) throw error; }
+    localStorage.removeItem('ksquare_token');
     setUser(null);
   }
 
   async function changePassword(passwords) {
-    await authApi.changePassword(passwords);
-    setUser(null);
+    const response = await authApi.changePassword(passwords);
+    if (response?.token) {
+      localStorage.setItem('ksquare_token', response.token);
+    }
+    setUser(response?.data || null);
   }
 
   return <AuthContext.Provider value={{ user, checking, connectionError, refresh, login, logout, changePassword, can }}>

@@ -15,8 +15,19 @@ const PORT = process.env.PORT || 5000;
 
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
   .split(',').map(origin => origin.trim()).filter(Boolean);
-app.use(cors({ origin: allowedOrigins, credentials: true }));
-app.use(guardOrigin(allowedOrigins));
+const localOriginPattern = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+const isAllowedOrigin = (origin) =>
+  allowedOrigins.includes(origin) ||
+  (process.env.NODE_ENV !== 'production' && localOriginPattern.test(origin));
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || isAllowedOrigin(origin)) return callback(null, true);
+    return callback(null, false);
+  },
+  credentials: true,
+}));
+app.use(guardOrigin(isAllowedOrigin));
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();

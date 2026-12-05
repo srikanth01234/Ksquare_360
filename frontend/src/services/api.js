@@ -12,6 +12,11 @@ async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
   const headers = { ...options.headers };
 
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('ksquare_token') : null;
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   // If not FormData, default to application/json
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
@@ -236,6 +241,13 @@ export const authApi = {
   login: data => request('/auth/login', json('POST', data)),
   logout: () => request('/auth/logout', { method: 'POST' }),
   changePassword: data => request('/auth/password', json('POST', data)),
+  updateProfile: data => request('/auth/profile', json('PUT', data)),
+  uploadMyPhoto: (blob) => {
+    const form = new FormData();
+    form.append('photo', blob, 'avatar');
+    return request('/auth/profile/photo', { method: 'PUT', body: form });
+  },
+  activity: () => request('/auth/activity'),
 };
 
 export const accountsApi = {
